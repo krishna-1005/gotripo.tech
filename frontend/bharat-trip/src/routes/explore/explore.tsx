@@ -1,5 +1,6 @@
 import { Link, useSearchParams } from "react-router-dom";
 import { AppShell } from "@/components/AppShell";
+import { WinterSaleBanner } from "@/components/common/ui-decor/WinterSaleBanner";
 import { destinations } from "@/lib/sample-data";
 import { Search, SlidersHorizontal, MapPin, Star, ImageOff, X, Sparkles, Award, Calendar, ArrowRight, CloudSun } from "lucide-react";
 import { useMemo, useState, useEffect } from "react";
@@ -248,6 +249,13 @@ export default function Explore({ isInternational = false }: { isInternational?:
             </SheetContent>
           </Sheet>
         </div>
+
+        {/* ── WINTER SALE BANNER ── */}
+        {!isInternational && (
+          <div className="mt-8">
+            <WinterSaleBanner compact />
+          </div>
+        )}
 
         {/* ── SEPARATE SECTION: AUTO-GENERATED SEASONAL PLANS ── */}
         {!isInternational && seasonalPlans.length > 0 && (

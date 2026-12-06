@@ -63,6 +63,7 @@ const OrdersPage = lazy(() => import("./routes/orders/index"));
 const OrderDetailPage = lazy(() => import("./routes/orders/detail"));
 
 import { ProtectedRoute, Chatbot } from "@/components";
+import { WinterSnowfall } from "@/components/common/ui-decor/WinterSnowfall";
 import { useTracking } from "./hooks/useTracking";
 import { CartProvider } from "./context/CartContext";
 import { AutoSEO } from "./seo";
@@ -88,6 +89,7 @@ export default function App() {
     <CartProvider>
       <AutoSEO />
       <ScrollToTop />
+      <WinterSnowfall />
       <Suspense fallback={<PageLoader />}>
         <Routes>
           <Route path="/" element={<Home />} />

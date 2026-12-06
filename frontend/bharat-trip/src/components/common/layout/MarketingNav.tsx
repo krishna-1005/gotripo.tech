@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "react-router-dom";
-import { Sparkles, Menu, X, ArrowRight, User } from "lucide-react";
+import { Sparkles, Menu, X, ArrowRight, User, Snowflake } from "lucide-react";
 import { useState } from "react";
 import { ThemeToggle } from "../providers/ThemeToggle";
 import { useAuth } from "@/components/auth/AuthProvider";
@@ -19,17 +19,22 @@ export function MarketingNav() {
 
   return (
     <header className="fixed top-6 left-0 right-0 z-50 px-4 md:px-6 lg:px-12">
-      <div className="max-w-7xl mx-auto bg-black/40 backdrop-blur-2xl border border-white/10 rounded-full px-5 md:px-8 py-3 flex items-center justify-between text-white shadow-2xl transition-all duration-500">
+      <div className="max-w-7xl mx-auto bg-slate-950/65 backdrop-blur-2xl border border-sky-300/20 rounded-full px-5 md:px-8 py-3 flex items-center justify-between text-white shadow-[0_12px_40px_rgba(2,132,199,0.2)] transition-all duration-500">
 
         <Link to="/" className="flex items-center gap-2 group">
           <Logo className="scale-100 origin-left" variant="light" />
         </Link>
 
-        <nav className="hidden lg:flex items-center gap-8 text-[13px] font-bold tracking-wide text-white/90">
+        <nav className="hidden lg:flex items-center gap-7 text-[13px] font-bold tracking-wide text-white/90">
           <a href="#features" className="hover:text-white transition-colors">Features</a>
           <a href="#destinations" className="hover:text-white transition-colors">Destinations</a>
           <a href="#voices" className="hover:text-white transition-colors">Stories</a>
-          <Link to="/pricing" className="hover:text-white transition-colors">Pricing</Link>
+          <Link to="/pricing" className="hover:text-white transition-colors inline-flex items-center gap-1.5">
+            <span>Pricing</span>
+            <span className="inline-flex items-center gap-1 rounded-full bg-sky-400/20 border border-sky-300/40 px-2 py-0.5 text-[10px] font-extrabold text-sky-200">
+              <Snowflake className="size-2.5" /> 30% OFF
+            </span>
+          </Link>
           <Link to="/explore-india" className="hover:text-white transition-colors">Explore</Link>
           <Link to="/yatra" className="hover:text-white transition-colors">Yatra</Link>
         </nav>

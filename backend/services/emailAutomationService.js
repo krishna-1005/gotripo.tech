@@ -163,7 +163,9 @@ async function notifyUsersOfNewPlan(plan) {
   }
 
   const users = await User.find(query).limit(200);
-  if (!users.length) return { sentCount: 0 };
+  if (!users.length) {
+    return { sentCount: 0, checkedUsers: 0, skippedReason: "All subscribed users were already notified of a new plan within the last 24 hours." };
+  }
 
   let sentCount = 0;
   const batchSize = 10;

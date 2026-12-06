@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
-import { Check, Sparkles, Zap, Shield, Crown, Users, MapPin, CreditCard, HelpCircle, Heart, ArrowRight, Clock, ChevronDown, ChevronUp, Globe, Map, Download, Star, Loader2 } from "lucide-react";
+import { Check, Sparkles, Zap, Shield, Crown, Users, MapPin, CreditCard, HelpCircle, Heart, ArrowRight, Clock, ChevronDown, ChevronUp, Globe, Map, Download, Star, Loader2, Snowflake } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { MarketingNav } from "@/components/MarketingNav";
+import { WinterSaleBanner } from "@/components/common/ui-decor/WinterSaleBanner";
 import { useAuth } from "@/components/AuthProvider";
 import { Footer } from "@/components/Footer";
 import { Link, useNavigate } from "react-router-dom";
@@ -12,7 +13,9 @@ interface PricingTier {
   name: string;
   slogan: string;
   monthlyPrice: string;
+  originalMonthlyPrice?: string;
   annualPrice: string;
+  originalAnnualPrice?: string;
   period: string;
   annualBilled: string;
   features: string[];
@@ -42,10 +45,12 @@ const tiers: PricingTier[] = [
   {
     name: "Pro Adventurer",
     slogan: "For active travelers & group trip planners.",
-    monthlyPrice: "₹249",
-    annualPrice: "₹199",
+    monthlyPrice: "₹174",
+    originalMonthlyPrice: "₹249",
+    annualPrice: "₹139",
+    originalAnnualPrice: "₹199",
     period: "/month",
-    annualBilled: "billed ₹2,388/year",
+    annualBilled: "billed ₹1,668/year • 30% Winter Sale",
     features: [
       "Unlimited AI plan generations",
       "Single & Multi-destination planner",
@@ -61,10 +66,12 @@ const tiers: PricingTier[] = [
   {
     name: "Elite Nomad",
     slogan: "VIP travel power, custom styles, and human expert assist.",
-    monthlyPrice: "₹599",
-    annualPrice: "₹479",
+    monthlyPrice: "₹419",
+    originalMonthlyPrice: "₹599",
+    annualPrice: "₹335",
+    originalAnnualPrice: "₹479",
     period: "/month",
-    annualBilled: "billed ₹5,748/year",
+    annualBilled: "billed ₹4,020/year • 30% Winter Sale",
     features: [
       "Everything in Pro plan",
       "Unlimited Collab Room members",
@@ -161,17 +168,21 @@ export default function Pricing() {
       <div className="max-w-7xl mx-auto px-6 py-20 lg:py-32">
         
         {/* Header Hero Section */}
-        <div className="text-center max-w-3xl mx-auto mb-16">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-bold uppercase tracking-widest mb-6">
-            <Sparkles className="size-4 animate-pulse" />
-            <span>Find your perfect plan</span>
+        <div className="text-center max-w-3xl mx-auto mb-12">
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-sky-500/10 dark:bg-sky-500/20 border border-sky-400/30 text-sky-600 dark:text-sky-300 text-xs font-bold uppercase tracking-widest mb-6">
+            <Snowflake className="size-4 animate-pulse" />
+            <span>Winter Sale • 30% Off All Pro &amp; Elite Plans</span>
           </div>
           <h1 className="text-4xl md:text-6xl font-display font-bold tracking-tight mb-6 leading-tight">
-            Flexible Plans for Every <span className="bg-gradient-to-r from-emerald-600 to-teal-500 dark:from-emerald-400 dark:to-teal-300 bg-clip-text text-transparent">Adventure</span>
+            Flexible Plans for Every <span className="bg-gradient-to-r from-sky-500 via-cyan-400 to-emerald-400 bg-clip-text text-transparent">Winter Adventure</span>
           </h1>
           <p className="text-muted-foreground text-base md:text-lg leading-relaxed">
-            Whether you are coordinating a quick weekend getaway or embarking on a global voyage, GoTripo gives you the tools, AI smarts, and collaboration features to plan effortlessly.
+            Whether you are coordinating a snowy Himachal getaway or embarking on a multi-city expedition, lock in our seasonal 30% Winter Sale pricing today.
           </p>
+        </div>
+
+        <div className="mb-14">
+          <WinterSaleBanner compact />
         </div>
 
         {/* Monthly / Annual Billing Toggle */}
@@ -254,12 +265,17 @@ export default function Pricing() {
 
                   {/* Pricing Amount */}
                   <div className="mb-8 border-b border-border/40 pb-6">
-                    <div className="flex items-baseline gap-1">
+                    <div className="flex items-baseline gap-2 flex-wrap">
                       <span className="text-4xl sm:text-5xl font-display font-black tracking-tight">{price}</span>
+                      {(billingCycle === "monthly" ? tier.originalMonthlyPrice : tier.originalAnnualPrice) && (
+                        <span className="text-lg font-bold text-muted-foreground line-through">
+                          {billingCycle === "monthly" ? tier.originalMonthlyPrice : tier.originalAnnualPrice}
+                        </span>
+                      )}
                       {tier.period && <span className="text-muted-foreground font-semibold text-sm">{tier.period}</span>}
                     </div>
-                    <div className="text-[10px] uppercase tracking-wider font-bold text-emerald-600 dark:text-emerald-400 mt-2">
-                      {billingCycle === "annual" ? tier.annualBilled : "billed monthly"}
+                    <div className="text-[10px] uppercase tracking-wider font-bold text-sky-600 dark:text-sky-400 mt-2">
+                      {billingCycle === "annual" ? tier.annualBilled : tier.originalMonthlyPrice ? "billed monthly • 30% Winter Sale applied" : "billed monthly"}
                     </div>
                   </div>
 

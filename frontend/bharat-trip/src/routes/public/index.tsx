@@ -2,6 +2,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { MarketingNav } from "@/components/MarketingNav";
 import { HeroCarousel } from "@/components/HeroCarousel";
+import { WinterSaleBanner } from "@/components/common/ui-decor/WinterSaleBanner";
 import { TrustSection } from "@/components/TrustSection";
 import { ReviewSection } from "@/components/ReviewSection";
 import { Footer } from "@/components/Footer";
@@ -812,6 +813,11 @@ function Landing() {
             <span className="text-xs font-bold uppercase tracking-widest">Zero Data Selling</span>
           </div>
         </div>
+      </div>
+
+      {/* WINTER SALE BANNER */}
+      <div className="max-w-7xl mx-auto px-6 lg:px-10 pt-10">
+        <WinterSaleBanner />
       </div>
 
       {/* FEATURES */}

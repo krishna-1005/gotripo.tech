@@ -13,6 +13,7 @@ import {
   Plus,
   Loader2,
   CloudSun,
+  Snowflake,
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useEffect, useState } from "react";
@@ -105,8 +106,12 @@ function DashboardContent() {
         <section className="rounded-3xl bg-hero-gradient text-white p-8 md:p-10 relative overflow-hidden shadow-pop">
           <div className="absolute inset-0 bg-mesh opacity-50" />
           <div className="relative">
-            <div className="text-sm text-white/70">
-              Good morning, {user?.displayName || "Explorer"}
+            <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-sky-200 bg-sky-400/15 border border-sky-300/30 px-3 py-1 rounded-full mb-3">
+              <Snowflake className="size-3.5" />
+              <span>Winter Season • 30% Off Pro</span>
+            </div>
+            <div className="text-sm text-white/75">
+              Good evening, {user?.displayName || "Explorer"}
             </div>
             <h1 className="mt-2 font-display font-bold text-3xl md:text-4xl tracking-tight">
               Where to next?

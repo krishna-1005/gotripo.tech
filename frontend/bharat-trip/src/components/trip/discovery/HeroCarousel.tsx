@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, ChevronLeft, ChevronRight, MapPin, Sparkles } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight, MapPin, Sparkles, Snowflake } from "lucide-react";
 import api from "@/lib/api";
+import himalayas from "@/assets/dest-himalayas.jpg";
 import ladakh from "@/assets/dest-ladakh.jpg";
-import varanasi from "@/assets/dest-varanasi.jpg";
-import kerala from "@/assets/dest-kerala.jpg";
-import hampi from "@/assets/dest-hampi.jpg";
-import munnar from "@/assets/dest-munnar.jpg";
-import jaipur from "@/assets/dest-jaipur.jpg";
+import winterManali from "@/assets/hero-winter-manali.jpg";
+import winterGulmarg from "@/assets/hero-winter-gulmarg.jpg";
+import winterShimla from "@/assets/hero-winter-shimla.jpg";
+import winterAuli from "@/assets/hero-winter-auli.jpg";
 
 type Slide = {
   img: string;
@@ -18,12 +18,12 @@ type Slide = {
 };
 
 const defaultSlides: Slide[] = [
-  { img: ladakh, region: "Ladakh, North India", heading: "Leh Ladakh", subheading: "Where the Himalayas hold the silence of the world." },
-  { img: varanasi, region: "Uttar Pradesh", heading: "Varanasi Ghats", subheading: "A thousand lamps drifting on the oldest living river." },
-  { img: kerala, region: "Kerala", heading: "Kerala Backwaters", subheading: "Slow houseboats, coconut palms, and emerald lagoons." },
-  { img: hampi, region: "Karnataka", heading: "Hampi Ruins", subheading: "Boulders and temples carved by an empire of poets." },
-  { img: munnar, region: "Kerala Hills", heading: "Munnar Tea Gardens", subheading: "Misty mornings rolling over endless emerald terraces." },
-  { img: jaipur, region: "Rajasthan", heading: "Jaipur Pink City", subheading: "Rose-stone palaces and bazaars that hum at golden hour." },
+  { img: winterManali, region: "Himachal Pradesh • Winter Sale Live", heading: "Manali Snow Valley", subheading: "Snow-dusted pine chalets, crisp Himalayan air, and 30% off Pro planning." },
+  { img: winterGulmarg, region: "Kashmir • Winter Wonderland", heading: "Gulmarg Peaks", subheading: "Fresh powder slopes, evergreen fir valleys, and sunlit alpine horizons." },
+  { img: winterShimla, region: "Himachal Pradesh • Cozy Escapes", heading: "Shimla Ridge", subheading: "Gentle snowfall over colonial rooftops, cedar forests, and warm glowing lanes." },
+  { img: winterAuli, region: "Uttarakhand • Ski & Snow", heading: "Auli Slopes", subheading: "Pristine snow trails facing the towering peaks of Nanda Devi." },
+  { img: ladakh, region: "Ladakh • High Passes", heading: "Leh Ladakh", subheading: "Where frozen rivers and Himalayan passes hold the silence of the world." },
+  { img: himalayas, region: "North India • Winter Trails", heading: "Himalayan Escapes", subheading: "Curated winter itineraries powered by live weather and AI routing." },
 ];
 
 const INTERVAL = 5000;
@@ -135,9 +135,15 @@ export function HeroCarousel() {
             </Link>
             <Link
               to="/trip-type"
-              className="inline-flex items-center justify-center gap-2 h-11 sm:h-12 md:h-14 px-5 sm:px-8 md:px-10 rounded-full bg-[#10b981] text-white font-bold text-sm sm:text-base md:text-xl shadow-[0_10px_20px_-5px_rgba(16,185,129,0.3)] hover:bg-[#0da673] transition-all"
+              className="inline-flex items-center justify-center gap-2 h-11 sm:h-12 md:h-14 px-5 sm:px-8 md:px-10 rounded-full bg-gradient-to-r from-sky-500 to-cyan-400 text-slate-950 font-bold text-sm sm:text-base md:text-xl shadow-[0_10px_25px_-5px_rgba(56,189,248,0.45)] hover:opacity-95 transition-all"
             >
               Plan My Trip
+            </Link>
+            <Link
+              to="/pricing"
+              className="inline-flex items-center justify-center gap-2 h-11 sm:h-12 md:h-14 px-5 sm:px-6 rounded-full bg-sky-950/75 hover:bg-sky-900/80 border border-sky-300/35 backdrop-blur-xl text-sky-200 font-bold text-xs sm:text-sm transition-all"
+            >
+              <Snowflake className="size-4 text-sky-300" /> Winter Sale: 30% Off
             </Link>
             <button
               onClick={() => {
