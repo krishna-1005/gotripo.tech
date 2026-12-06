@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
-import { Snowflake } from "lucide-react";
+import { WinterSnowCharacter } from "./WinterSnowCharacter";
 
 interface Flake {
   id: number;
@@ -12,26 +12,36 @@ interface Flake {
   drift: string;
 }
 
-const FLAKES: Flake[] = Array.from({ length: 28 }, (_, i) => {
-  const seed = (i * 37 + 13) % 100;
-  return {
-    id: i,
-    left: `${(i * 3.6 + (seed % 5)) % 98}%`,
-    size: 3 + (seed % 5),
-    duration: `${10 + (seed % 11)}s`,
-    delay: `${-((seed % 15) * 0.9)}s`,
-    opacity: 0.35 + ((seed % 45) / 100),
-    drift: `${(i % 2 === 0 ? 1 : -1) * (18 + (seed % 34))}px`,
-  };
-});
+const makeFlakes = (count: number, offset = 0): Flake[] =>
+  Array.from({ length: count }, (_, idx) => {
+    const i = idx + offset;
+    const seed = (i * 37 + 13) % 100;
+    return {
+      id: i,
+      left: `${(i * 3.6 + (seed % 7)) % 98}%`,
+      size: 3 + (seed % 5),
+      duration: `${offset > 0 ? 5 + (seed % 5) : 10 + (seed % 11)}s`,
+      delay: `${offset > 0 ? -((seed % 4) * 0.4) : -((seed % 15) * 0.9)}s`,
+      opacity: 0.35 + ((seed % 45) / 100),
+      drift: `${(i % 2 === 0 ? 1 : -1) * (18 + (seed % 34))}px`,
+    };
+  });
+
+const BASE_FLAKES = makeFlakes(28, 0);
+const BURST_FLAKES = makeFlakes(24, 100);
 
 export function WinterSnowfall() {
   const { pathname } = useLocation();
   const [enabled, setEnabled] = useState(true);
+  const [blizzardBurst, setBlizzardBurst] = useState(false);
+  const burstTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     const saved = localStorage.getItem("gotripo_winter_snow");
     if (saved === "off") setEnabled(false);
+    return () => {
+      if (burstTimerRef.current) window.clearTimeout(burstTimerRef.current);
+    };
   }, []);
 
   if (pathname.startsWith("/admin")) {
@@ -44,6 +54,20 @@ export function WinterSnowfall() {
     localStorage.setItem("gotripo_winter_snow", next ? "on" : "off");
   };
 
+  const triggerBlizzardBurst = () => {
+    if (!enabled) {
+      setEnabled(true);
+      localStorage.setItem("gotripo_winter_snow", "on");
+    }
+    setBlizzardBurst(true);
+    if (burstTimerRef.current) window.clearTimeout(burstTimerRef.current);
+    burstTimerRef.current = window.setTimeout(() => {
+      setBlizzardBurst(false);
+    }, 3500);
+  };
+
+  const activeFlakes = blizzardBurst ? [...BASE_FLAKES, ...BURST_FLAKES] : BASE_FLAKES;
+
   return (
     <>
       {enabled && (
@@ -51,7 +75,7 @@ export function WinterSnowfall() {
           aria-hidden="true"
           className="pointer-events-none fixed inset-0 z-[55] overflow-hidden print:hidden"
         >
-          {FLAKES.map((flake) => (
+          {activeFlakes.map((flake) => (
             <span
               key={flake.id}
               className="winter-snowflake"
@@ -71,16 +95,11 @@ export function WinterSnowfall() {
         </div>
       )}
 
-      <button
-        type="button"
-        onClick={toggleSnow}
-        title={enabled ? "Pause snowfall" : "Enable winter snowfall"}
-        className="fixed bottom-4 left-4 z-40 print:hidden inline-flex items-center gap-1.5 rounded-full border border-sky-400/30 bg-card/80 backdrop-blur-md px-3 py-1.5 text-[11px] font-bold text-foreground shadow-lg hover:border-sky-400/60 transition"
-      >
-        <Snowflake className={`size-3.5 text-sky-400 ${enabled ? "animate-spin [animation-duration:10s]" : "opacity-50"}`} />
-        <span>{enabled ? "Snow On" : "Snow Off"}</span>
-      </button>
+      <WinterSnowCharacter
+        snowEnabled={enabled}
+        onToggleSnow={toggleSnow}
+        onBlizzardBurst={triggerBlizzardBurst}
+      />
     </>
   );
 }
-
