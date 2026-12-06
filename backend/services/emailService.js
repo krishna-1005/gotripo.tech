@@ -1,5 +1,12 @@
 const nodemailer = require("nodemailer");
 
+const getFrontendUrl = () => process.env.FRONTEND_URL || "https://gotripo.tech";
+const getBackendUrl = () => process.env.BACKEND_URL || process.env.RENDER_EXTERNAL_URL || "https://bharat-trip.onrender.com";
+const getUnsubscribeUrl = (unsubscribeToken) =>
+  unsubscribeToken
+    ? `${getBackendUrl()}/api/public/unsubscribe?token=${encodeURIComponent(unsubscribeToken)}`
+    : `${getFrontendUrl()}/settings`;
+
 /* 
   SECURITY NOTE: 
   To use Gmail, you MUST use an "App Password" if 2FA is enabled.
@@ -201,13 +208,15 @@ async function sendWelcomeEmail(email, name) {
 /**
  * Send a login notification email
  */
-async function sendLoginNotificationEmail(email, name) {
+async function sendLoginNotificationEmail(email, name, meta = {}) {
   console.log(`📧 Attempting to send login notification to: ${email}`);
   const currentTransporter = await getTransporter();
-  if (!currentTransporter) return;
+  if (!currentTransporter) return false;
 
   const firstName = name ? name.split(" ")[0] : "Traveler";
-  const loginTime = new Date().toLocaleString();
+  const loginTime = new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" });
+  const frontendUrl = getFrontendUrl();
+  const unsubUrl = getUnsubscribeUrl(meta.unsubscribeToken);
 
   const mailOptions = {
     from: `"GoTripo Security" <${process.env.EMAIL_USER}>`,
@@ -216,41 +225,45 @@ async function sendLoginNotificationEmail(email, name) {
     html: `
       <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 600px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; overflow: hidden; color: #1e293b;">
         <div style="background-color: #0f172a; padding: 30px 20px; text-align: center;">
-          <h1 style="color: #ffffff; margin: 0; font-size: 24px; letter-spacing: -1px;">GoTripo Security</h1>
+          <h1 style="color: #ffffff; margin: 0; font-size: 24px; letter-spacing: -0.5px;">GoTripo Security</h1>
         </div>
         
-        <div style="padding: 40px 30px;">
+        <div style="padding: 36px 30px;">
           <h2 style="font-size: 20px; color: #0f172a; margin-top: 0;">Hi ${firstName},</h2>
           <p style="font-size: 16px; line-height: 1.6; color: #475569;">
-            We noticed a new login to your GoTripo account.
+            We noticed a new sign-in to your GoTripo account.
           </p>
           
-          <div style="margin: 30px 0; background-color: #f1f5f9; border-radius: 12px; padding: 20px; border: 1px solid #e2e8f0;">
-            <p style="margin: 0; color: #64748b; font-size: 14px; text-transform: uppercase; font-weight: 700;">Login Details</p>
-            <p style="margin: 10px 0 0; color: #1e293b;"><strong>Time:</strong> ${loginTime}</p>
-            <p style="margin: 5px 0 0; color: #1e293b;"><strong>Account:</strong> ${email}</p>
+          <div style="margin: 24px 0; background-color: #f8fafc; border-radius: 12px; padding: 20px; border: 1px solid #e2e8f0;">
+            <p style="margin: 0; color: #64748b; font-size: 12px; text-transform: uppercase; font-weight: 700;">Login Details</p>
+            <p style="margin: 10px 0 0; color: #1e293b; font-size: 14px;"><strong>Time (IST):</strong> ${loginTime}</p>
+            <p style="margin: 6px 0 0; color: #1e293b; font-size: 14px;"><strong>Account:</strong> ${email}</p>
+            ${meta.provider ? `<p style="margin: 6px 0 0; color: #1e293b; font-size: 14px;"><strong>Method:</strong> ${meta.provider}</p>` : ""}
           </div>
           
-          <div style="margin: 25px 0; padding: 15px; background-color: #fffbeb; border-radius: 12px; border: 1px solid #fef3c7;">
-            <p style="margin: 0; font-weight: 700; color: #92400e; font-size: 14px;">🌟 Travel Tip of the Moment</p>
-            <p style="margin: 5px 0 0; font-size: 13px; color: #b45309;">
-              "Always carry a portable power bank. Your AI planner is your best friend, but it needs a charged phone to guide you!"
+          <div style="margin: 24px 0; padding: 15px; background-color: #ecfdf5; border-radius: 12px; border: 1px solid #a7f3d0;">
+            <p style="margin: 0; font-weight: 700; color: #065f46; font-size: 14px;">🌟 Quick Jump Back In</p>
+            <p style="margin: 6px 0 0; font-size: 13px; color: #047857;">
+              Explore newly added community trip plans or generate a custom AI itinerary in seconds.
             </p>
           </div>
           
-          <p style="font-size: 14px; color: #64748b; margin-top: 30px;">
-            If this was you, you can safely ignore this email. If you don't recognize this activity, we recommend changing your password immediately.
+          <p style="font-size: 13px; color: #64748b; margin-top: 24px;">
+            If this was you, no action is needed. If you don't recognize this activity, please update your password right away.
           </p>
           
-          <div style="text-align: center; margin-top: 40px;">
-            <a href="${process.env.FRONTEND_URL || 'https://gotripo.tech'}/profile" style="background-color: #0f172a; color: #ffffff; padding: 12px 24px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 14px; display: inline-block;">
-              Review Account Activity
+          <div style="text-align: center; margin-top: 30px;">
+            <a href="${frontendUrl}/explore" style="background-color: #059669; color: #ffffff; padding: 12px 24px; border-radius: 10px; text-decoration: none; font-weight: 700; font-size: 14px; display: inline-block; margin-right: 8px;">
+              Explore New Plans
+            </a>
+            <a href="${frontendUrl}/profile" style="background-color: #0f172a; color: #ffffff; padding: 12px 24px; border-radius: 10px; text-decoration: none; font-weight: 600; font-size: 14px; display: inline-block;">
+              Review Activity
             </a>
           </div>
         </div>
         
         <div style="background-color: #f8fafc; padding: 20px; text-align: center; font-size: 12px; color: #94a3b8; border-top: 1px solid #f1f5f9;">
-          <p style="margin: 0;">&copy; 2026 GoTripo Security Team</p>
+          <p style="margin: 0;">&copy; 2026 GoTripo Security &bull; <a href="${unsubUrl}" style="color: #64748b;">Manage email preferences</a></p>
         </div>
       </div>
     `,
@@ -259,8 +272,10 @@ async function sendLoginNotificationEmail(email, name) {
   try {
     await currentTransporter.sendMail(mailOptions);
     console.log(`✅ Login notification email sent to ${email}`);
+    return true;
   } catch (error) {
     console.error(`❌ Failed to send login notification email to ${email}:`, error.message);
+    return false;
   }
 }
 
@@ -274,27 +289,48 @@ async function sendJobApplicationNotification(application) {
   
   if (!currentTransporter || !adminEmail) return;
 
+  const resumeLinkButton = application.resume
+    ? `<a href="${application.resume}" style="background-color: #10b981; color: white; padding: 12px 24px; border-radius: 8px; text-decoration: none; font-weight: bold; margin-right: 10px;">View Resume Link</a>`
+    : "";
+
   const mailOptions = {
     from: `"GoTripo Hiring" <${process.env.EMAIL_USER}>`,
     to: adminEmail,
     subject: `New Job Application: ${application.jobTitle} - ${application.name} 💼`,
     html: `
       <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #eee; border-radius: 12px; overflow: hidden;">
-        <div style="background-color: #3b82f6; color: white; padding: 20px; text-align: center;">
+        <div style="background-color: #059669; color: white; padding: 20px; text-align: center;">
           <h2 style="margin: 0;">New Application Received</h2>
         </div>
         <div style="padding: 30px;">
           <p><strong>Applicant Name:</strong> ${application.name}</p>
           <p><strong>Email:</strong> ${application.email}</p>
-          <p><strong>Position:</strong> ${application.jobTitle}</p>
-          <p><strong>Note:</strong> ${application.note || 'No note provided'}</p>
+          ${application.phone ? `<p><strong>Phone:</strong> ${application.phone}</p>` : ""}
+          ${application.location ? `<p><strong>Location:</strong> ${application.location}</p>` : ""}
+          ${application.experience ? `<p><strong>Experience:</strong> ${application.experience}</p>` : ""}
+          <p><strong>Position:</strong> ${application.jobTitle}${application.level ? ` (${application.level})` : ""}</p>
+          ${application.resumeFileName ? `<p><strong>Attached Resume:</strong> ${application.resumeFileName}</p>` : ""}
+          ${application.linkedinUrl ? `<p><strong>LinkedIn:</strong> <a href="${application.linkedinUrl}">${application.linkedinUrl}</a></p>` : ""}
+          ${application.portfolioUrl ? `<p><strong>Portfolio / GitHub:</strong> <a href="${application.portfolioUrl}">${application.portfolioUrl}</a></p>` : ""}
+          <p><strong>Cover Note:</strong> ${application.note || "No note provided"}</p>
           <div style="margin-top: 30px; text-align: center;">
-            <a href="${application.resume}" style="background-color: #10b981; color: white; padding: 12px 24px; border-radius: 8px; text-decoration: none; font-weight: bold; margin-right: 10px;">View Resume</a>
-            <a href="${process.env.FRONTEND_URL || 'https://gotripo.tech'}/admin/applications" style="background-color: #3b82f6; color: white; padding: 12px 24px; border-radius: 8px; text-decoration: none; font-weight: bold;">Review in Dashboard</a>
+            ${resumeLinkButton}
+            <a href="${process.env.FRONTEND_URL || "https://gotripo.tech"}/admin/applications" style="background-color: #1e293b; color: white; padding: 12px 24px; border-radius: 8px; text-decoration: none; font-weight: bold;">Review in Dashboard</a>
           </div>
         </div>
       </div>
     `,
+    ...(application.resumeData && application.resumeFileName
+      ? {
+          attachments: [
+            {
+              filename: application.resumeFileName,
+              content: application.resumeData,
+              contentType: application.resumeMimeType || "application/pdf",
+            },
+          ],
+        }
+      : {}),
   };
 
   try {
@@ -306,62 +342,96 @@ async function sendJobApplicationNotification(application) {
 }
 
 /**
- * Send Weekly Travel Digest (Interesting updates)
+ * Send Weekly / Regular Travel & Updates Digest (with live new plans & announcements)
  */
-async function sendWeeklyTravelDigest(email, name) {
-  console.log(`📧 Attempting to send Weekly Digest to: ${email}`);
+async function sendWeeklyTravelDigest(email, name, digestData = {}) {
+  console.log(`📧 Attempting to send Regular Updates Digest to: ${email}`);
   const currentTransporter = await getTransporter();
-  if (!currentTransporter) return;
+  if (!currentTransporter) return false;
 
   const firstName = name ? name.split(" ")[0] : "Traveler";
-  
+  const frontendUrl = getFrontendUrl();
+  const unsubUrl = getUnsubscribeUrl(digestData.unsubscribeToken);
+  const newPlans = Array.isArray(digestData.newPlans) ? digestData.newPlans : [];
+  const announcements = Array.isArray(digestData.announcements) ? digestData.announcements : [];
+
+  const plansHtml = newPlans.length > 0
+    ? newPlans.map((plan) => `
+        <div style="border-radius: 12px; border: 1px solid #e2e8f0; overflow: hidden; margin-bottom: 16px; padding: 16px; background: #ffffff;">
+          <span style="background-color: #dcfce7; color: #166534; padding: 4px 8px; border-radius: 6px; font-size: 10px; font-weight: 800; text-transform: uppercase;">${plan.season && plan.season !== "all-season" ? `${plan.season} Pick` : "New Plan Added"}</span>
+          ${plan.weatherNote ? `<span style="margin-left: 6px; color: #64748b; font-size: 11px; font-weight: 600;">${plan.weatherNote}</span>` : ""}
+          <h3 style="margin: 10px 0 6px; color: #0f172a; font-size: 16px;">${plan.title || plan.destination}</h3>
+          <p style="margin: 0 0 10px; color: #64748b; font-size: 13px; line-height: 1.5;">
+            ${plan.summary || `${plan.days || 3}-day curated itinerary for ${plan.destination}.`}
+          </p>
+          <a href="${frontendUrl}/results?planId=${plan._id}" style="color: #059669; font-size: 13px; font-weight: 700; text-decoration: none;">View &amp; Remix Plan →</a>
+        </div>
+      `).join("")
+    : `
+        <div style="border-radius: 12px; border: 1px solid #e2e8f0; overflow: hidden; margin-bottom: 16px; padding: 16px;">
+          <span style="background-color: #dcfce7; color: #166534; padding: 4px 8px; border-radius: 6px; font-size: 10px; font-weight: 800; text-transform: uppercase;">Trending</span>
+          <h3 style="margin: 10px 0 5px; color: #0f172a;">Spiritual Sojourn in Varanasi</h3>
+          <p style="margin: 0; color: #64748b; font-size: 13px;">Experience the mesmerizing Ganga Aarti and ancient ghats with our curated 3-day itinerary.</p>
+        </div>
+        <div style="border-radius: 12px; border: 1px solid #e2e8f0; overflow: hidden; margin-bottom: 16px; padding: 16px;">
+          <span style="background-color: #fef9c3; color: #854d0e; padding: 4px 8px; border-radius: 6px; font-size: 10px; font-weight: 800; text-transform: uppercase;">Hidden Gem</span>
+          <h3 style="margin: 10px 0 5px; color: #0f172a;">The French Quarters of Puducherry</h3>
+          <p style="margin: 0; color: #64748b; font-size: 13px;">Cycle through colorful streets and enjoy artisanal cafes in South India's coastal paradise.</p>
+        </div>
+      `;
+
+  const announcementsHtml = announcements.length > 0
+    ? `
+      <div style="margin-top: 24px; padding: 18px; background-color: #f8fafc; border-radius: 12px; border: 1px solid #e2e8f0;">
+        <p style="margin: 0 0 12px; font-weight: 800; color: #0f172a; font-size: 14px; text-transform: uppercase; letter-spacing: 0.5px;">📢 Important Product Updates</p>
+        ${announcements.map((ann) => `
+          <div style="margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid #e2e8f0;">
+            <p style="margin: 0; font-weight: 700; color: #0f172a; font-size: 14px;">${ann.title}</p>
+            <p style="margin: 4px 0 0; font-size: 13px; color: #475569; line-height: 1.5;">${ann.content}</p>
+          </div>
+        `).join("")}
+      </div>
+    `
+    : `
+      <div style="margin-top: 24px; padding: 20px; background-color: #eff6ff; border-radius: 12px; border: 1px dashed #3b82f6; text-align: center;">
+         <p style="margin: 0; font-weight: 600; color: #1e40af;">New Feature: Multi-City Date Selection & Group Split!</p>
+         <p style="margin: 5px 0 15px; font-size: 12px; color: #60a5fa;">Plan multi-stop adventures with collaborative checklists, live maps, and expense splits.</p>
+         <a href="${frontendUrl}/planner-multi" style="color: #3b82f6; font-size: 13px; font-weight: 700; text-decoration: none;">Try it now →</a>
+      </div>
+    `;
+
   const mailOptions = {
-    from: `"GoTripo Insider" <${process.env.EMAIL_USER}>`,
+    from: `"GoTripo Updates" <${process.env.EMAIL_USER}>`,
     to: email,
-    subject: `Weekend Wanderlust: Your Weekly Travel Digest 🏔️`,
+    subject: `What's New on GoTripo: Fresh Plans & Updates for ${firstName} 🏔️`,
     html: `
       <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 600px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; overflow: hidden; color: #1e293b;">
-        <div style="background-color: #10b981; padding: 40px 20px; text-align: center; background-image: linear-gradient(135deg, #10b981 0%, #059669 100%);">
-          <h1 style="color: #ffffff; margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.5px;">Weekly Wanderlust</h1>
-          <p style="color: #d1fae5; margin-top: 5px; font-size: 14px;">Curated for ${firstName}</p>
+        <div style="background-color: #10b981; padding: 36px 20px; text-align: center; background-image: linear-gradient(135deg, #10b981 0%, #059669 100%);">
+          <h1 style="color: #ffffff; margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.5px;">GoTripo Updates & New Plans</h1>
+          <p style="color: #d1fae5; margin-top: 6px; font-size: 14px;">Curated regularly for ${firstName}</p>
         </div>
         
         <div style="padding: 30px;">
-          <p style="font-size: 16px; color: #475569; margin-bottom: 25px;">
-            Ready for your next break? Here are some top-rated destinations and hidden gems trending this week on GoTripo.
+          <p style="font-size: 15px; color: #475569; margin-bottom: 20px; line-height: 1.6;">
+            Here's your latest roundup of newly added travel plans, platform updates, and exploration inspiration on GoTripo.
           </p>
           
-          <div style="border-radius: 12px; border: 1px solid #e2e8f0; overflow: hidden; margin-bottom: 20px;">
-            <div style="padding: 15px;">
-              <span style="background-color: #dcfce7; color: #166534; padding: 4px 8px; border-radius: 6px; font-size: 10px; font-weight: 800; text-transform: uppercase;">Trending</span>
-              <h3 style="margin: 10px 0 5px; color: #0f172a;">Spiritual Sojourn in Varanasi</h3>
-              <p style="margin: 0; color: #64748b; font-size: 13px;">Experience the mesmerizing Ganga Aarti and ancient ghats with our curated 3-day itinerary.</p>
-            </div>
-          </div>
-          
-          <div style="border-radius: 12px; border: 1px solid #e2e8f0; overflow: hidden; margin-bottom: 20px;">
-            <div style="padding: 15px;">
-              <span style="background-color: #fef9c3; color: #854d0e; padding: 4px 8px; border-radius: 6px; font-size: 10px; font-weight: 800; text-transform: uppercase;">Hidden Gem</span>
-              <h3 style="margin: 10px 0 5px; color: #0f172a;">The French Quarters of Puducherry</h3>
-              <p style="margin: 0; color: #64748b; font-size: 13px;">Cycle through colorful streets and enjoy artisanal cafes in South India's coastal paradise.</p>
-            </div>
-          </div>
-          
-          <div style="margin-top: 30px; padding: 20px; background-color: #eff6ff; border-radius: 12px; border: 1px dashed #3b82f6; text-align: center;">
-             <p style="margin: 0; font-weight: 600; color: #1e40af;">New Feature: Multi-City Date Selection!</p>
-             <p style="margin: 5px 0 15px; font-size: 12px; color: #60a5fa;">Now plan complex trips with individual dates for every city stop.</p>
-             <a href="${process.env.FRONTEND_URL || 'https://gotripo.tech'}/planner-multi" style="color: #3b82f6; font-size: 13px; font-weight: 700; text-decoration: none;">Try it now →</a>
-          </div>
+          ${plansHtml}
+          ${announcementsHtml}
           
           <div style="text-align: center; margin-top: 30px;">
-            <a href="${process.env.FRONTEND_URL || 'https://gotripo.tech'}/explore" style="background-color: #10b981; color: #ffffff; padding: 12px 24px; border-radius: 10px; text-decoration: none; font-weight: 700; font-size: 14px; display: inline-block;">
-              Explore More Destinations
+            <a href="${frontendUrl}/explore" style="background-color: #059669; color: #ffffff; padding: 13px 26px; border-radius: 10px; text-decoration: none; font-weight: 700; font-size: 14px; display: inline-block; margin-right: 8px;">
+              Explore New Plans
+            </a>
+            <a href="${frontendUrl}/feedback" style="background-color: #f1f5f9; color: #0f172a; padding: 13px 20px; border-radius: 10px; text-decoration: none; font-weight: 600; font-size: 14px; display: inline-block;">
+              Share Feedback
             </a>
           </div>
         </div>
         
         <div style="background-color: #f8fafc; padding: 20px; text-align: center; font-size: 11px; color: #94a3b8; border-top: 1px solid #f1f5f9;">
-          <p>You're receiving this because you're a valued member of GoTripo. <br/> To unsubscribe from these weekly updates, <a href="#" style="color: #64748b;">click here</a>.</p>
+          <p style="margin: 0;">You're receiving regular updates because you signed in to GoTripo.<br/>
+          <a href="${unsubUrl}" style="color: #64748b;">Unsubscribe</a> or <a href="${frontendUrl}/settings" style="color: #64748b;">update preferences</a>.</p>
         </div>
       </div>
     `,
@@ -369,9 +439,142 @@ async function sendWeeklyTravelDigest(email, name) {
 
   try {
     await currentTransporter.sendMail(mailOptions);
-    console.log(`✅ Weekly Digest sent to ${email}`);
+    console.log(`✅ Regular digest sent to ${email}`);
+    return true;
   } catch (error) {
-    console.error(`❌ Failed to send Weekly Digest to ${email}:`, error.message);
+    console.error(`❌ Failed to send regular digest to ${email}:`, error.message);
+    return false;
+  }
+}
+
+/**
+ * Send automated Feedback Request email (triggered after new login or trip creation)
+ */
+async function sendFeedbackRequestEmail(email, name, options = {}) {
+  console.log(`📧 Attempting to send Feedback Request email to: ${email}`);
+  const currentTransporter = await getTransporter();
+  if (!currentTransporter) return false;
+
+  const firstName = name ? name.split(" ")[0] : "Traveler";
+  const frontendUrl = getFrontendUrl();
+  const unsubUrl = getUnsubscribeUrl(options.unsubscribeToken);
+  const feedbackUrl = `${frontendUrl}/feedback`;
+
+  const mailOptions = {
+    from: `"GoTripo Team" <${process.env.EMAIL_USER}>`,
+    to: email,
+    subject: `Quick 30-second question for you, ${firstName} 💬`,
+    html: `
+      <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 600px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; overflow: hidden; color: #1e293b;">
+        <div style="background-color: #0f172a; padding: 34px 20px; text-align: center; background-image: linear-gradient(135deg, #0f172a 0%, #059669 100%);">
+          <h1 style="color: #ffffff; margin: 0; font-size: 23px; font-weight: 800;">How's GoTripo working for you?</h1>
+          <p style="color: #d1fae5; margin-top: 6px; font-size: 13px;">Your feedback shapes every new feature &amp; plan we launch</p>
+        </div>
+        
+        <div style="padding: 34px 30px;">
+          <h2 style="font-size: 20px; color: #0f172a; margin-top: 0;">Hi ${firstName},</h2>
+          <p style="font-size: 15px; line-height: 1.65; color: #475569;">
+            Thanks for logging in to GoTripo! Whether you're exploring new destinations, planning a group trip, or trying our AI itinerary builder, we'd love to hear what's working well and what we should improve next.
+          </p>
+
+          <div style="margin: 26px 0; padding: 20px; background-color: #f8fafc; border-radius: 12px; border: 1px solid #e2e8f0; text-align: center;">
+            <p style="margin: 0 0 12px; font-size: 13px; font-weight: 700; color: #0f172a;">How would you rate your experience so far?</p>
+            <div style="font-size: 22px; letter-spacing: 6px;">
+              <a href="${feedbackUrl}?rating=5" style="text-decoration: none;">⭐</a>
+              <a href="${feedbackUrl}?rating=4" style="text-decoration: none;">⭐</a>
+              <a href="${feedbackUrl}?rating=3" style="text-decoration: none;">⭐</a>
+              <a href="${feedbackUrl}?rating=2" style="text-decoration: none;">⭐</a>
+              <a href="${feedbackUrl}?rating=1" style="text-decoration: none;">⭐</a>
+            </div>
+            <p style="margin: 10px 0 0; font-size: 12px; color: #64748b;">Takes less than 30 seconds</p>
+          </div>
+          
+          <div style="text-align: center; margin-top: 24px;">
+            <a href="${feedbackUrl}" style="background-color: #059669; color: #ffffff; padding: 13px 28px; border-radius: 10px; text-decoration: none; font-weight: 700; font-size: 14px; display: inline-block;">
+              Share Your Feedback →
+            </a>
+          </div>
+        </div>
+        
+        <div style="background-color: #f8fafc; padding: 18px; text-align: center; font-size: 11px; color: #94a3b8; border-top: 1px solid #f1f5f9;">
+          <p style="margin: 0;">&copy; 2026 GoTripo &bull; <a href="${unsubUrl}" style="color: #64748b;">Unsubscribe from email alerts</a></p>
+        </div>
+      </div>
+    `,
+  };
+
+  try {
+    await currentTransporter.sendMail(mailOptions);
+    console.log(`✅ Feedback request email sent to ${email}`);
+    return true;
+  } catch (error) {
+    console.error(`❌ Failed to send feedback email to ${email}:`, error.message);
+    return false;
+  }
+}
+
+/**
+ * Send New Plan Added notification email to a subscribed user
+ */
+async function sendNewPlanAddedEmail(email, name, planDetails, unsubscribeToken) {
+  console.log(`📧 Attempting to send New Plan Added email to: ${email}`);
+  const currentTransporter = await getTransporter();
+  if (!currentTransporter) return false;
+
+  const firstName = name ? name.split(" ")[0] : "Traveler";
+  const frontendUrl = getFrontendUrl();
+  const unsubUrl = getUnsubscribeUrl(unsubscribeToken);
+  const planUrl = planDetails._id ? `${frontendUrl}/results?planId=${planDetails._id}` : `${frontendUrl}/explore`;
+  const seasonLabel = planDetails.season && planDetails.season !== "all-season"
+    ? `${planDetails.season.charAt(0).toUpperCase() + planDetails.season.slice(1)} Season Pick`
+    : "New Place to Visit";
+
+  const mailOptions = {
+    from: `"GoTripo Plans" <${process.env.EMAIL_USER}>`,
+    to: email,
+    subject: `New Place to Visit: ${planDetails.title || planDetails.destination} 🗺️`,
+    html: `
+      <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 600px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; overflow: hidden; color: #1e293b;">
+        <div style="background-color: #059669; padding: 34px 20px; text-align: center; background-image: linear-gradient(135deg, #059669 0%, #10b981 100%);">
+          <h1 style="color: #ffffff; margin: 0; font-size: 23px; font-weight: 800;">${seasonLabel}!</h1>
+          <p style="color: #d1fae5; margin-top: 6px; font-size: 13px;">Fresh itinerary automatically curated &amp; ready to explore</p>
+        </div>
+        
+        <div style="padding: 32px 30px;">
+          <h2 style="font-size: 20px; color: #0f172a; margin-top: 0;">Hi ${firstName},</h2>
+          <p style="font-size: 15px; line-height: 1.6; color: #475569;">
+            We just published a new seasonal place to visit on GoTripo based on current weather and travel trends:
+          </p>
+
+          <div style="margin: 20px 0; padding: 20px; background-color: #f8fafc; border-radius: 12px; border: 1px solid #e2e8f0;">
+            <span style="background-color: #dcfce7; color: #166534; padding: 4px 8px; border-radius: 6px; font-size: 10px; font-weight: 800; text-transform: uppercase;">${planDetails.days || 3} Days &bull; ${planDetails.destination || "India"}${planDetails.weatherNote ? ` &bull; ${planDetails.weatherNote}` : ""}</span>
+            <h3 style="margin: 12px 0 6px; color: #0f172a; font-size: 18px;">${planDetails.title || planDetails.destination}</h3>
+            <p style="margin: 0; font-size: 14px; color: #475569; line-height: 1.5;">
+              ${planDetails.summary || "Discover handpicked spots, route timing, and cost estimates."}
+            </p>
+          </div>
+          
+          <div style="text-align: center; margin-top: 26px;">
+            <a href="${planUrl}" style="background-color: #059669; color: #ffffff; padding: 13px 28px; border-radius: 10px; text-decoration: none; font-weight: 700; font-size: 14px; display: inline-block;">
+              View Full Plan →
+            </a>
+          </div>
+        </div>
+        
+        <div style="background-color: #f8fafc; padding: 18px; text-align: center; font-size: 11px; color: #94a3b8; border-top: 1px solid #f1f5f9;">
+          <p style="margin: 0;">&copy; 2026 GoTripo &bull; <a href="${unsubUrl}" style="color: #64748b;">Unsubscribe</a></p>
+        </div>
+      </div>
+    `,
+  };
+
+  try {
+    await currentTransporter.sendMail(mailOptions);
+    console.log(`✅ New plan email sent to ${email}`);
+    return true;
+  } catch (error) {
+    console.error(`❌ Failed to send new plan email to ${email}:`, error.message);
+    return false;
   }
 }
 
@@ -441,5 +644,7 @@ module.exports = {
   sendJobApplicationNotification,
   sendWeeklyTravelDigest,
   sendInterestingFactEmail,
+  sendFeedbackRequestEmail,
+  sendNewPlanAddedEmail,
   sendTestEmail
 };

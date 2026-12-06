@@ -1,5 +1,6 @@
 const mongoose = require("mongoose");
 const bcrypt = require("bcryptjs");
+const crypto = require("crypto");
 
 console.log("User model loaded v2");
 
@@ -87,6 +88,23 @@ const userSchema = new mongoose.Schema(
     default: []
   },
 
+  /* LOGIN & EMAIL AUTOMATION TRACKING */
+  lastLoginAt: {
+    type: Date,
+    default: null
+  },
+  loginCount: {
+    type: Number,
+    default: 0
+  },
+  emailAutomation: {
+    lastLoginEmailAt: { type: Date, default: null },
+    lastFeedbackEmailAt: { type: Date, default: null },
+    lastDigestEmailAt: { type: Date, default: null },
+    lastNewPlanEmailAt: { type: Date, default: null },
+    unsubscribeToken: { type: String, default: () => crypto.randomBytes(24).toString("hex") }
+  },
+
   /* ACHIEVEMENTS */
   badges: [{
     name: { type: String, required: true },
@@ -99,8 +117,15 @@ const userSchema = new mongoose.Schema(
 { timestamps: true }
 );
 
-/* Hash password */
+/* Ensure unsubscribeToken & hash password */
 userSchema.pre("save", async function(){
+
+  if (!this.emailAutomation) {
+    this.emailAutomation = {};
+  }
+  if (!this.emailAutomation.unsubscribeToken) {
+    this.emailAutomation.unsubscribeToken = crypto.randomBytes(24).toString("hex");
+  }
 
   if(!this.isModified("password")) return;
 

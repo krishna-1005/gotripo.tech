@@ -1,7 +1,7 @@
 import { Link, useSearchParams } from "react-router-dom";
 import { AppShell } from "@/components/AppShell";
 import { destinations } from "@/lib/sample-data";
-import { Search, SlidersHorizontal, MapPin, Star, ImageOff, X, Sparkles, Award } from "lucide-react";
+import { Search, SlidersHorizontal, MapPin, Star, ImageOff, X, Sparkles, Award, Calendar, ArrowRight, CloudSun } from "lucide-react";
 import { useMemo, useState, useEffect } from "react";
 import api from "@/lib/api";
 import {
@@ -56,21 +56,30 @@ export default function Explore({ isInternational = false }: { isInternational?:
   const [cat, setCat] = useState("All");
   const [query, setQuery] = useState(initialQuery);
   const [featuredTrips, setFeaturedTrips] = useState<any[]>([]);
+  const [seasonalPlans, setSeasonalPlans] = useState<any[]>([]);
+  const [seasonTitle, setSeasonTitle] = useState<string>("Seasonal Escapes");
+  const [seasonTagline, setSeasonTagline] = useState<string>("");
   
   // Filter States
   const [priceRange, setPriceRange] = useState([200000]); // Max price
   const [durationRange, setDurationRange] = useState([15]); // Max days
 
   useEffect(() => {
-    const fetchFeatured = async () => {
+    const fetchDiscovery = async () => {
       try {
-        const res = await api.get("/public/featured-trips");
-        setFeaturedTrips(res.data.trips);
+        const [featuredRes, seasonalRes] = await Promise.all([
+          api.get("/public/featured-trips").catch(() => ({ data: { trips: [] } })),
+          api.get("/public/seasonal-plans").catch(() => ({ data: { plans: [] } })),
+        ]);
+        setFeaturedTrips(featuredRes.data?.trips || []);
+        setSeasonalPlans(seasonalRes.data?.plans || []);
+        if (seasonalRes.data?.seasonTitle) setSeasonTitle(seasonalRes.data.seasonTitle);
+        if (seasonalRes.data?.seasonTagline) setSeasonTagline(seasonalRes.data.seasonTagline);
       } catch (err) {
-        console.error("Featured trips fetch error:", err);
+        console.error("Explore discovery fetch error:", err);
       }
     };
-    fetchFeatured();
+    fetchDiscovery();
   }, []);
 
   // Filter destinations once on mount, filtered by isInternational
@@ -239,6 +248,77 @@ export default function Explore({ isInternational = false }: { isInternational?:
             </SheetContent>
           </Sheet>
         </div>
+
+        {/* ── SEPARATE SECTION: AUTO-GENERATED SEASONAL PLANS ── */}
+        {!isInternational && seasonalPlans.length > 0 && (
+          <section className="mt-10 rounded-3xl border border-border bg-card/50 p-6 md:p-8">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 mb-6">
+              <div>
+                <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-accent mb-1.5">
+                  <Sparkles className="size-3.5" />
+                  <span>Auto-Generated &amp; Published Live</span>
+                </div>
+                <h2 className="font-display font-bold text-2xl md:text-3xl tracking-tight">
+                  Newly Generated Seasonal Plans — {seasonTitle}
+                </h2>
+                {seasonTagline && (
+                  <p className="text-sm text-muted-foreground mt-1">{seasonTagline}</p>
+                )}
+              </div>
+              <span className="text-xs font-semibold text-muted-foreground">
+                {seasonalPlans.length} live itineraries
+              </span>
+            </div>
+
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              {seasonalPlans.slice(0, 6).map((plan) => (
+                <Link
+                  key={plan._id}
+                  to={`/results?planId=${plan._id}`}
+                  className="group rounded-3xl overflow-hidden bg-card border border-border shadow-soft hover:shadow-pop hover:border-accent/50 hover:-translate-y-0.5 transition-all flex flex-col"
+                >
+                  <div className="aspect-[16/10] relative overflow-hidden bg-secondary">
+                    <DestinationImage src={plan.image} alt={plan.title || plan.destination} />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent" />
+                    <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">
+                      <span className="text-[10px] font-bold uppercase tracking-wider bg-accent text-white px-2.5 py-1 rounded-lg shadow-sm">
+                        {plan.season || "Seasonal"}
+                      </span>
+                      {plan.weatherNote && (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold bg-black/55 backdrop-blur-md text-white border border-white/15 px-2.5 py-1 rounded-lg">
+                          <CloudSun className="size-3 text-amber-300" /> {plan.weatherNote}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="p-5 flex-1 flex flex-col justify-between">
+                    <div>
+                      <div className="font-display font-bold text-lg group-hover:text-accent transition-colors">
+                        {plan.title || plan.destination}
+                      </div>
+                      <div className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
+                        <MapPin className="size-3 text-accent" /> {plan.destination}
+                      </div>
+                      {plan.summary && (
+                        <p className="text-xs text-muted-foreground mt-2.5 line-clamp-2 leading-relaxed">
+                          {plan.summary}
+                        </p>
+                      )}
+                    </div>
+                    <div className="mt-4 pt-3 border-t border-border flex items-center justify-between text-xs">
+                      <span className="inline-flex items-center gap-1 font-semibold text-muted-foreground">
+                        <Calendar className="size-3.5 text-accent" /> {plan.days || 3} days
+                      </span>
+                      <span className="inline-flex items-center gap-1 font-bold text-accent">
+                        View Itinerary <ArrowRight className="size-3.5" />
+                      </span>
+                    </div>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
 
         <div className="mt-6 flex gap-2 overflow-x-auto pb-2 -mx-4 px-4 lg:mx-0 lg:px-0">
           {cats.map((c) => {

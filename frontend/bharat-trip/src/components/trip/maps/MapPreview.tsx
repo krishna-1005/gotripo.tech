@@ -83,6 +83,13 @@ export function MapPreview({ itinerary, activePlace, onMarkerClick }: MapPreview
   }
 
   const bounds = L.latLngBounds(points);
+  const cartoApiKey = import.meta.env.VITE_CARTO_API_KEY;
+  const tileUrl = cartoApiKey
+    ? `https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key=${cartoApiKey}`
+    : "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+  const tileAttribution = cartoApiKey
+    ? '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
+    : '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
   return (
     <div className="w-full h-full relative z-0 group">
@@ -109,6 +116,9 @@ export function MapPreview({ itinerary, activePlace, onMarkerClick }: MapPreview
         .leaflet-container {
           background: #0f172a;
         }
+        ${!cartoApiKey ? `.leaflet-tile-pane {
+          filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%);
+        }` : ""}
       `}} />
       <MapContainer
         bounds={bounds}
@@ -116,8 +126,9 @@ export function MapPreview({ itinerary, activePlace, onMarkerClick }: MapPreview
         zoomControl={false}
       >
         <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
-          url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
+          key={tileUrl}
+          attribution={tileAttribution}
+          url={tileUrl}
         />
         <MapController bounds={bounds} activePlace={activePlace} />
         {allPlaces.map((p: any, i: number) => {

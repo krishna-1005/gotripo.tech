@@ -92,8 +92,15 @@ app.use(
   })
 );
 
-// Body Parser
-app.use(express.json({ limit: "100kb" }));
+// Body Parser (allow larger payload only for career resume uploads)
+const defaultJsonParser = express.json({ limit: "100kb" });
+const careerJsonParser = express.json({ limit: "6mb" });
+app.use((req, res, next) => {
+  if (req.path === "/api/public/careers/apply" && req.method === "POST") {
+    return careerJsonParser(req, res, next);
+  }
+  return defaultJsonParser(req, res, next);
+});
 
 // Diagnostic Logging
 app.use((req, res, next) => {

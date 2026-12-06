@@ -2,6 +2,7 @@ const express = require("express");
 const User    = require("../models/User");
 const Trip    = require("../models/Trip");
 const { protect } = require("../middleware/protect");
+const { getPersonalizedRecommendations } = require("../services/seasonalPlanGeneratorService");
 
 const router = express.Router();
 
@@ -59,6 +60,17 @@ router.get("/", async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Server error." });
+  }
+});
+
+/* GET /api/profile/recommendations — personalized seasonal & auto-generated plans */
+router.get("/recommendations", async (req, res) => {
+  try {
+    const data = await getPersonalizedRecommendations(req.user, 6);
+    res.json(data);
+  } catch (err) {
+    console.error("Recommendations error:", err);
+    res.status(500).json({ error: "Failed to load recommendations." });
   }
 });
 

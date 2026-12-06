@@ -13,8 +13,15 @@ const {
   sendUpdateEmail, 
   sendWeeklyTravelDigest, 
   sendInterestingFactEmail,
+  sendFeedbackRequestEmail,
   sendTestEmail 
 } = require("../services/emailService");
+const {
+  getAutomationStats,
+  runRegularEmailAutomationCycle,
+  notifyUsersOfNewPlan,
+} = require("../services/emailAutomationService");
+const { generateAndPublishSeasonalPlan } = require("../services/seasonalPlanGeneratorService");
 
 const router = express.Router();
 
@@ -70,6 +77,77 @@ router.post("/test-email", protect, verifyAdminEmail, async (req, res) => {
       code: err.code,
       hint: "Check if EMAIL_PASS is an App Password and EMAIL_USER is correct."
     });
+  }
+});
+
+/* EMAIL AUTOMATION STATS & TRIGGERS */
+router.get("/email-automation/stats", protect, verifyAdminEmail, async (req, res) => {
+  try {
+    const stats = await getAutomationStats();
+    res.json(stats);
+  } catch (err) {
+    console.error("Automation stats error:", err);
+    res.status(500).json({ error: "Failed to load email automation stats" });
+  }
+});
+
+router.post("/email-automation/run", protect, verifyAdminEmail, async (req, res) => {
+  try {
+    const { type = "digest", force = false } = req.body || {};
+
+    if (type === "digest") {
+      const result = await runRegularEmailAutomationCycle({ force: Boolean(force) });
+      return res.json({ success: true, type, result });
+    }
+
+    if (type === "new-plan") {
+      const latestPublicTrip = await Trip.findOne({ isPublic: true }).sort({ createdAt: -1 }).lean();
+      if (!latestPublicTrip) {
+        return res.status(404).json({ error: "No public trip plans found to announce." });
+      }
+      const result = await notifyUsersOfNewPlan(latestPublicTrip);
+      return res.json({ success: true, type, result, planTitle: latestPublicTrip.title });
+    }
+
+    if (type === "seasonal-plan") {
+      const result = await generateAndPublishSeasonalPlan({ sendEmail: true });
+      return res.json({
+        success: true,
+        type,
+        result: { sentCount: result?.emailSentCount || 0, ...result },
+      });
+    }
+
+    if (type === "feedback") {
+      const users = await User.find({
+        email: { $exists: true, $ne: "" },
+        userType: { $ne: "guest" },
+        $or: [
+          { "preferences.emailAlerts": true },
+          { "preferences.emailAlerts": { $exists: false } },
+        ],
+      }).limit(200);
+
+      let sentCount = 0;
+      for (const u of users) {
+        const ok = await sendFeedbackRequestEmail(u.email, u.name, {
+          unsubscribeToken: u.emailAutomation?.unsubscribeToken,
+        });
+        if (ok) {
+          sentCount += 1;
+          await User.updateOne(
+            { _id: u._id },
+            { $set: { "emailAutomation.lastFeedbackEmailAt": new Date() } }
+          );
+        }
+      }
+      return res.json({ success: true, type, result: { sentCount } });
+    }
+
+    res.status(400).json({ error: "Unknown automation trigger type" });
+  } catch (err) {
+    console.error("Automation run error:", err);
+    res.status(500).json({ error: "Failed to run email automation" });
   }
 });
 
@@ -664,6 +742,21 @@ router.get("/applications", protect, verifyAdminEmail, async (req, res) => {
     res.json(applications);
   } catch (err) {
     res.status(500).json({ error: "Error fetching applications" });
+  }
+});
+
+router.get("/applications/:id/resume", protect, verifyAdminEmail, async (req, res) => {
+  try {
+    const application = await JobApplication.findById(req.params.id).select("+resumeData");
+    if (!application || !application.resumeData) {
+      return res.status(404).json({ error: "Uploaded resume not found" });
+    }
+    const safeFilename = (application.resumeFileName || "resume.pdf").replace(/"/g, "");
+    res.setHeader("Content-Type", application.resumeMimeType || "application/pdf");
+    res.setHeader("Content-Disposition", `inline; filename="${safeFilename}"`);
+    res.send(application.resumeData);
+  } catch (err) {
+    res.status(500).json({ error: "Error downloading resume" });
   }
 });
 

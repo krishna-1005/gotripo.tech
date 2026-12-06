@@ -16,7 +16,10 @@ import {
   Trash2,
   ToggleLeft,
   ToggleRight,
-  Plus
+  Plus,
+  Sparkles,
+  RefreshCw,
+  MessageSquareHeart
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -31,6 +34,8 @@ export default function AdminNotificationsPage() {
 function AdminNotifications() {
   const [loading, setLoading] = useState(false);
   const [announcements, setAnnouncements] = useState<any[]>([]);
+  const [automationStats, setAutomationStats] = useState<any>(null);
+  const [runningTrigger, setRunningTrigger] = useState<string | null>(null);
   const [formData, setFormData] = useState({
     title: "",
     content: "",
@@ -51,9 +56,42 @@ function AdminNotifications() {
     }
   };
 
+  const fetchAutomationStats = async () => {
+    try {
+      const res = await api.get("/admin/email-automation/stats");
+      setAutomationStats(res.data);
+    } catch (err) {
+      console.error("Fetch automation stats error:", err);
+    }
+  };
+
   useEffect(() => {
     fetchAnnouncements();
+    fetchAutomationStats();
   }, []);
+
+  const triggerAutomation = async (type: "digest" | "new-plan" | "feedback" | "seasonal-plan", force = false) => {
+    try {
+      setRunningTrigger(type);
+      const res = await api.post("/admin/email-automation/run", { type, force });
+      const sent = res.data?.result?.sentCount ?? 0;
+      if (type === "seasonal-plan") {
+        const createdTitle = res.data?.result?.trip?.title;
+        toast.success(
+          createdTitle
+            ? `Published seasonal plan "${createdTitle}" & emailed ${sent} subscriber(s)!`
+            : `Seasonal check complete (${res.data?.result?.reason || "up to date"}).`
+        );
+      } else {
+        toast.success(`Automation completed (${type}): ${sent} email(s) sent.`);
+      }
+      fetchAutomationStats();
+    } catch (err: any) {
+      toast.error(err?.response?.data?.error || "Failed to run email automation");
+    } finally {
+      setRunningTrigger(null);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -118,6 +156,95 @@ function AdminNotifications() {
           >
             {showForm ? "Cancel" : <><Plus className="size-4" /> Create New</>}
           </button>
+        </div>
+
+        {/* Email Automation Overview & Controls */}
+        <div className="rounded-3xl border border-border bg-card p-6 shadow-sm space-y-5">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2">
+                <Sparkles className="size-4 text-primary" />
+                <h2 className="text-lg font-display font-bold">Automated Email Engine</h2>
+                <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
+                  automationStats?.schedulerActive
+                    ? "bg-emerald-500/10 text-emerald-500"
+                    : "bg-amber-500/10 text-amber-500"
+                }`}>
+                  {automationStats?.schedulerActive ? "Scheduler Active" : "Loading"}
+                </span>
+              </div>
+              <p className="text-xs text-muted-foreground mt-1">
+                Automatically sends login security alerts &amp; feedback prompts on sign-in, plus regular new-plan &amp; update digests every {automationStats?.digestIntervalDays ?? 3} days.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={runningTrigger !== null}
+                onClick={() => triggerAutomation("digest", true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold hover:opacity-90 disabled:opacity-50 transition"
+              >
+                {runningTrigger === "digest" ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
+                Send Updates &amp; Plans Digest
+              </button>
+              <button
+                type="button"
+                disabled={runningTrigger !== null}
+                onClick={() => triggerAutomation("new-plan")}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-secondary border border-border text-xs font-bold hover:bg-secondary/80 disabled:opacity-50 transition"
+              >
+                {runningTrigger === "new-plan" ? <Loader2 className="size-3.5 animate-spin" /> : <Mail className="size-3.5" />}
+                Notify Latest Plan
+              </button>
+              <button
+                type="button"
+                disabled={runningTrigger !== null}
+                onClick={() => triggerAutomation("seasonal-plan")}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:opacity-90 disabled:opacity-50 transition"
+              >
+                {runningTrigger === "seasonal-plan" ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
+                Auto-Generate Seasonal Plan
+              </button>
+              <button
+                type="button"
+                disabled={runningTrigger !== null}
+                onClick={() => triggerAutomation("feedback")}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-secondary border border-border text-xs font-bold hover:bg-secondary/80 disabled:opacity-50 transition"
+              >
+                {runningTrigger === "feedback" ? <Loader2 className="size-3.5 animate-spin" /> : <MessageSquareHeart className="size-3.5" />}
+                Send Feedback Mail
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-6 gap-3">
+            <div className="rounded-2xl bg-secondary/40 border border-border p-3.5">
+              <div className="text-lg font-display font-bold">{automationStats?.subscribedUsers ?? "—"}</div>
+              <div className="text-[11px] text-muted-foreground">Subscribed Users</div>
+            </div>
+            <div className="rounded-2xl bg-secondary/40 border border-border p-3.5">
+              <div className="text-lg font-display font-bold">{automationStats?.loggedInUsers ?? "—"}</div>
+              <div className="text-[11px] text-muted-foreground">Active Logged-In</div>
+            </div>
+            <div className="rounded-2xl bg-secondary/40 border border-border p-3.5">
+              <div className="text-lg font-display font-bold capitalize">
+                {automationStats?.autoGeneratedPlansCount ?? "—"} ({automationStats?.currentSeason ?? "season"})
+              </div>
+              <div className="text-[11px] text-muted-foreground">Auto Seasonal Plans</div>
+            </div>
+            <div className="rounded-2xl bg-secondary/40 border border-border p-3.5">
+              <div className="text-lg font-display font-bold">{automationStats?.loginEmailsSent ?? "—"}</div>
+              <div className="text-[11px] text-muted-foreground">Login Alerts Sent</div>
+            </div>
+            <div className="rounded-2xl bg-secondary/40 border border-border p-3.5">
+              <div className="text-lg font-display font-bold">{automationStats?.feedbackEmailsSent ?? "—"}</div>
+              <div className="text-[11px] text-muted-foreground">Feedback Mails Sent</div>
+            </div>
+            <div className="rounded-2xl bg-secondary/40 border border-border p-3.5">
+              <div className="text-lg font-display font-bold">{automationStats?.digestsSent ?? "—"}</div>
+              <div className="text-[11px] text-muted-foreground">Regular Digests Sent</div>
+            </div>
+          </div>
         </div>
 
         {showForm && (

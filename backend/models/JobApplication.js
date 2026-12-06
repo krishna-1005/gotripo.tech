@@ -10,9 +10,40 @@ const jobApplicationSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    phone: {
+      type: String,
+    },
+    location: {
+      type: String,
+    },
+    experience: {
+      type: String,
+    },
+    noticePeriod: {
+      type: String,
+    },
+    linkedinUrl: {
+      type: String,
+    },
+    portfolioUrl: {
+      type: String,
+    },
     resume: {
       type: String,
-      required: true,
+      default: "",
+    },
+    resumeFileName: {
+      type: String,
+    },
+    resumeMimeType: {
+      type: String,
+    },
+    resumeFileSize: {
+      type: Number,
+    },
+    resumeData: {
+      type: Buffer,
+      select: false,
     },
     note: {
       type: String,
@@ -24,6 +55,12 @@ const jobApplicationSchema = new mongoose.Schema(
     jobTitle: {
       type: String,
       required: true,
+    },
+    department: {
+      type: String,
+    },
+    level: {
+      type: String,
     },
     status: {
       type: String,

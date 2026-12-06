@@ -12,6 +12,7 @@ import {
   TrendingUp,
   Plus,
   Loader2,
+  CloudSun,
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useEffect, useState } from "react";
@@ -32,17 +33,23 @@ const trending = destinations.slice(1, 5);
 function DashboardContent() {
   const { user } = useAuth();
   const [recentTrips, setRecentTrips] = useState<any[]>([]);
+  const [recommendedPlans, setRecommendedPlans] = useState<any[]>([]);
+  const [seasonalPlans, setSeasonalPlans] = useState<any[]>([]);
+  const [seasonTitle, setSeasonTitle] = useState("Seasonal Escapes");
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    api
-      .get("/trips")
-      .then((res) => {
-        const trips = res.data.trips || res.data || [];
+    Promise.all([
+      api.get("/trips").catch(() => ({ data: [] })),
+      api.get("/profile/recommendations").catch(() => ({ data: { recommendations: [] } })),
+      api.get("/public/seasonal-plans").catch(() => ({ data: { plans: [] } })),
+    ])
+      .then(([tripsRes, recRes, seasonalRes]) => {
+        const trips = tripsRes.data?.trips || tripsRes.data || [];
         setRecentTrips(trips.slice(0, 4));
-      })
-      .catch((err) => {
-        console.error("Failed to fetch recent trips", err);
+        setRecommendedPlans(recRes.data?.recommendations || []);
+        setSeasonalPlans(seasonalRes.data?.plans || []);
+        if (seasonalRes.data?.seasonTitle) setSeasonTitle(seasonalRes.data.seasonTitle);
       })
       .finally(() => {
         setLoading(false);
@@ -168,20 +175,121 @@ function DashboardContent() {
           )}
         </Section>
 
-        {/* Suggested */}
+        {/* Suggested / Personalized Seasonal Recommendations */}
         <Section
-          title="AI picks for you"
-          subtitle="Tuned to your love for slow, scenic getaways"
+          title="Recommended for you"
+          subtitle={`Auto-matched to your travel preferences & ${seasonTitle}`}
           icon={<Sparkles className="size-4" />}
           cta="See more"
           to="/explore"
         >
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {suggested.map((d) => (
-              <DestinationCard key={d.id} d={d} />
-            ))}
-          </div>
+          {recommendedPlans.length > 0 ? (
+            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              {recommendedPlans.slice(0, 4).map((p) => (
+                <Link
+                  key={p._id}
+                  to={`/results?planId=${p._id}`}
+                  className="group rounded-3xl overflow-hidden bg-card border border-border shadow-soft hover:shadow-pop hover:-translate-y-0.5 transition-all flex flex-col"
+                >
+                  <div className="aspect-[4/3] relative overflow-hidden bg-secondary">
+                    {p.image ? (
+                      <img
+                        src={p.image}
+                        alt={p.title || p.destination}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        loading="lazy"
+                      />
+                    ) : (
+                      <div className="w-full h-full grid place-items-center">
+                        <MapPin className="size-8 text-muted-foreground/30" />
+                      </div>
+                    )}
+                    <div className="absolute top-3 left-3 text-[10px] font-bold uppercase tracking-wider bg-accent text-white px-2.5 py-1 rounded-full shadow-sm">
+                      {p.recommendationReason || p.season || "Recommended"}
+                    </div>
+                  </div>
+                  <div className="p-4 flex-1 flex flex-col justify-between">
+                    <div>
+                      <div className="font-display font-bold line-clamp-1">{p.title || p.destination}</div>
+                      <div className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1">
+                        <MapPin className="size-3" /> {p.destination}
+                      </div>
+                    </div>
+                    <div className="mt-3 flex justify-between items-center text-xs">
+                      <span className="font-semibold text-primary">
+                        ₹{(p.totalTripCost || p.totalBudget || 0).toLocaleString("en-IN")}
+                      </span>
+                      <span className="text-muted-foreground">{p.days || 3} days</span>
+                    </div>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              {suggested.map((d) => (
+                <DestinationCard key={d.id} d={d} />
+              ))}
+            </div>
+          )}
         </Section>
+
+        {/* Newly Generated Seasonal Plans Section */}
+        {seasonalPlans.length > 0 && (
+          <Section
+            title={`Newly Published Seasonal Plans (${seasonTitle})`}
+            subtitle="Fresh itineraries automatically generated from live weather & travel data"
+            icon={<CloudSun className="size-4" />}
+            cta="Explore all"
+            to="/explore"
+          >
+            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              {seasonalPlans.slice(0, 4).map((plan) => (
+                <Link
+                  key={plan._id}
+                  to={`/results?planId=${plan._id}`}
+                  className="group rounded-3xl overflow-hidden bg-card border border-border shadow-soft hover:shadow-pop hover:-translate-y-0.5 transition-all flex flex-col"
+                >
+                  <div className="aspect-[4/3] relative overflow-hidden bg-secondary">
+                    {plan.image ? (
+                      <img
+                        src={plan.image}
+                        alt={plan.title || plan.destination}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        loading="lazy"
+                      />
+                    ) : (
+                      <div className="w-full h-full grid place-items-center">
+                        <MapPin className="size-8 text-muted-foreground/30" />
+                      </div>
+                    )}
+                    <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">
+                      <span className="text-[10px] font-bold uppercase tracking-wider bg-black/60 backdrop-blur-md text-white px-2.5 py-1 rounded-full">
+                        {plan.season || "Seasonal"}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="p-4 flex-1 flex flex-col justify-between">
+                    <div>
+                      <div className="font-display font-bold line-clamp-1">
+                        {plan.title || plan.destination}
+                      </div>
+                      <div className="text-xs text-muted-foreground mt-0.5 line-clamp-1">
+                        {plan.weatherNote || plan.destination}
+                      </div>
+                    </div>
+                    <div className="mt-3 flex justify-between items-center text-xs">
+                      <span className="font-semibold text-accent">{plan.days || 3} days</span>
+                      <span className="inline-flex items-center gap-1 font-semibold text-foreground">
+                        Open Plan <ArrowRight className="size-3" />
+                      </span>
+                    </div>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </Section>
+        )}
 
         {/* Trending */}
         <Section

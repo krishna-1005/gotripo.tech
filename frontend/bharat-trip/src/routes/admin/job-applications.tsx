@@ -13,7 +13,11 @@ import {
   CheckCircle2,
   XCircle,
   Clock,
-  Trash2
+  Trash2,
+  FileText,
+  Download,
+  Phone,
+  MapPin
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
@@ -72,6 +76,25 @@ function AdminJobApplications() {
       fetchApplications();
     } catch (err) {
       toast.error("Failed to delete application");
+    }
+  };
+
+  const openUploadedResume = async (app: any) => {
+    try {
+      const res = await api.get(`/admin/applications/${app._id}/resume`, {
+        responseType: "blob",
+      });
+      const blobUrl = URL.createObjectURL(res.data);
+      const win = window.open(blobUrl, "_blank", "noopener,noreferrer");
+      if (!win) {
+        const a = document.createElement("a");
+        a.href = blobUrl;
+        a.download = app.resumeFileName || "resume.pdf";
+        a.click();
+      }
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+    } catch (err) {
+      toast.error("Failed to load uploaded resume");
     }
   };
 
@@ -158,7 +181,7 @@ function AdminJobApplications() {
                   <tr key={app._id} className="hover:bg-secondary/20 transition">
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
-                        <div className="size-10 rounded-full bg-primary/10 text-primary grid place-items-center font-bold">
+                        <div className="size-10 rounded-full bg-primary/10 text-primary grid place-items-center font-bold shrink-0">
                           {app.name?.[0] || <Briefcase className="size-5" />}
                         </div>
                         <div>
@@ -169,13 +192,31 @@ function AdminJobApplications() {
                             <Mail className="size-3" />
                             {app.email}
                           </div>
+                          {(app.phone || app.location) && (
+                            <div className="text-[11px] text-muted-foreground flex flex-wrap items-center gap-2.5 mt-1">
+                              {app.phone && (
+                                <span className="inline-flex items-center gap-1">
+                                  <Phone className="size-3" /> {app.phone}
+                                </span>
+                              )}
+                              {app.location && (
+                                <span className="inline-flex items-center gap-1">
+                                  <MapPin className="size-3" /> {app.location}
+                                </span>
+                              )}
+                            </div>
+                          )}
                         </div>
                       </div>
                     </td>
                     <td className="px-6 py-4">
                       <div>
                         <div className="font-medium text-foreground">{app.jobTitle}</div>
-                        <div className="text-[10px] text-muted-foreground uppercase font-bold tracking-tight">{app.jobId}</div>
+                        <div className="text-[10px] text-muted-foreground uppercase font-bold tracking-tight flex flex-wrap items-center gap-1.5 mt-0.5">
+                          <span>{app.jobId}</span>
+                          {app.level && <span>• {app.level}</span>}
+                          {app.experience && <span>• {app.experience}</span>}
+                        </div>
                       </div>
                     </td>
                     <td className="px-6 py-4">
@@ -193,16 +234,40 @@ function AdminJobApplications() {
                       </div>
                     </td>
                     <td className="px-6 py-4 text-right">
-                      <div className="flex justify-end gap-2">
-                        <a 
-                          href={app.resume} 
-                          target="_blank" 
-                          rel="noopener noreferrer"
-                          className="p-1.5 rounded-lg hover:bg-secondary text-primary transition-colors"
-                          title="View Resume"
-                        >
-                          <ExternalLink className="size-4" />
-                        </a>
+                      <div className="flex justify-end items-center gap-2">
+                        {app.resumeFileName && (
+                          <button
+                            type="button"
+                            onClick={() => openUploadedResume(app)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary text-xs font-semibold transition-colors"
+                            title={`Download / View ${app.resumeFileName}`}
+                          >
+                            <FileText className="size-3.5" />
+                            <Download className="size-3" />
+                          </button>
+                        )}
+                        {app.resume && (
+                          <a 
+                            href={app.resume} 
+                            target="_blank" 
+                            rel="noopener noreferrer"
+                            className="p-1.5 rounded-lg hover:bg-secondary text-primary transition-colors"
+                            title="Open Resume / Portfolio Link"
+                          >
+                            <ExternalLink className="size-4" />
+                          </a>
+                        )}
+                        {(app.linkedinUrl || app.portfolioUrl) && !app.resume && (
+                          <a
+                            href={app.linkedinUrl || app.portfolioUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="p-1.5 rounded-lg hover:bg-secondary text-muted-foreground hover:text-primary transition-colors"
+                            title="Open Profile Link"
+                          >
+                            <ExternalLink className="size-4" />
+                          </a>
+                        )}
                         <div className="relative group">
                           <button className="p-1.5 rounded-lg hover:bg-secondary text-muted-foreground">
                             <MoreVertical className="size-4" />

@@ -2,9 +2,12 @@ const path = require("path");
 require("dotenv").config({ path: path.join(__dirname, ".env") });
 
 const app = require("./app");
+const mongoose = require("mongoose");
 const http = require("http");
 const { Server } = require("socket.io");
 const collabHandlers = require("./socket/collabHandlers");
+const { startEmailAutomationScheduler } = require("./services/emailAutomationService");
+const { startSeasonalPlanScheduler } = require("./services/seasonalPlanGeneratorService");
 
 const PORT = process.env.PORT || 5000;
 const server = http.createServer(app);
@@ -49,6 +52,16 @@ server.listen(PORT, "0.0.0.0", () => {
   // Nodemon watch trigger
   console.log(`🚀 GoTripo backend running on port ${PORT}`);
 });
+
+if (mongoose.connection.readyState === 1) {
+  startEmailAutomationScheduler();
+  startSeasonalPlanScheduler();
+} else {
+  mongoose.connection.once("open", () => {
+    startEmailAutomationScheduler();
+    startSeasonalPlanScheduler();
+  });
+}
 
 server.on("error", (err) => {
   if (err.code === "EADDRINUSE") {

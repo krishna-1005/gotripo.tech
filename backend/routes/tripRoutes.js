@@ -2,6 +2,7 @@ const express = require("express");
 const Trip = require("../models/Trip");
 const { protect } = require("../middleware/protect");
 const supplierOrchestrator = require("../services/supplierOrchestrator");
+const { notifyUsersOfNewPlan } = require("../services/emailAutomationService");
 
 const { suggestDestinations } = require("../services/aiDestinations");
 
@@ -317,6 +318,13 @@ router.post("/", protect, async (req, res) => {
     });
 
     console.log(`[TRIP CREATED] User: ${req.user.email}, isGuest: ${trip.isGuest}`);
+
+    if (trip.isPublic) {
+      notifyUsersOfNewPlan(trip).catch((err) =>
+        console.error("New plan email automation error:", err.message)
+      );
+    }
+
     res.status(201).json(trip);
 
   } catch (error) {

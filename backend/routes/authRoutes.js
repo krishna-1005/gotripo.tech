@@ -6,7 +6,8 @@ const { admin, initialized } = require("../firebaseAdmin");
 const { protect } = require("../middleware/protect");
 const { authLimiter } = require("../middleware/rateLimiter");
 const { signupValidation, loginValidation } = require("../middleware/validator");
-const { sendWelcomeEmail, sendLoginNotificationEmail } = require("../services/emailService");
+const { sendWelcomeEmail } = require("../services/emailService");
+const { handleUserLoginAutomation } = require("../services/emailAutomationService");
 
 const router = express.Router();
 
@@ -123,9 +124,10 @@ router.post("/login", authLimiter, loginValidation, async (req, res) => {
 
     const token = signToken(user._id);
 
-    // Send login notification email
-    console.log(`📧 Triggering login alert for: ${user.email}`);
-    await sendLoginNotificationEmail(user.email, user.name);
+    // Trigger login + feedback email automation (non-blocking)
+    handleUserLoginAutomation(user, { provider: "password" }).catch((err) =>
+      console.error("Login automation error:", err.message)
+    );
 
     // Log the login (background)
     UsageLog.create({
@@ -193,6 +195,32 @@ router.get("/me", protect, async (req, res) => {
     res.json(req.user);
   } catch (err) {
     res.status(500).json({ error: "Server error." });
+  }
+});
+
+/* ── RECORD INTERACTIVE LOGIN EVENT (Firebase / OAuth) ── */
+router.post("/login-event", protect, async (req, res) => {
+  try {
+    const { provider = "firebase", isSignup = false } = req.body || {};
+
+    UsageLog.create({
+      action: isSignup ? "signup" : "login",
+      userId: req.user._id,
+      isGuest: false,
+      details: { provider },
+      ipAddress: req.headers["x-forwarded-for"] || req.socket.remoteAddress,
+      userAgent: req.headers["user-agent"],
+    }).catch((e) => console.error("Login event log error:", e.message));
+
+    const result = await handleUserLoginAutomation(req.user, {
+      provider,
+      isSignup: Boolean(isSignup),
+    });
+
+    res.json({ success: true, ...result });
+  } catch (err) {
+    console.error("Login event automation error:", err);
+    res.status(500).json({ error: "Failed to process login event" });
   }
 });
 

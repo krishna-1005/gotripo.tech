@@ -16,6 +16,7 @@ import {
 } from "firebase/auth";
 import { useAuth } from "@/components/AuthProvider";
 import { Logo } from "@/components/Logo";
+import api from "@/lib/api";
 
 const emailSchema = z.string().trim().email("Enter a valid email").max(255);
 const passwordSchema = z.string().min(8, "Password must be at least 8 characters").max(72);
@@ -72,9 +73,11 @@ export default function AuthPage() {
         await updateProfile(userCredential.user, {
           displayName: name.trim(),
         });
+        api.post("/auth/login-event", { provider: "password", isSignup: true }).catch(() => {});
         toast.success("Welcome to GoTripo!");
       } else {
         await signInWithEmailAndPassword(auth, emailResult.data, pwResult.data);
+        api.post("/auth/login-event", { provider: "password", isSignup: false }).catch(() => {});
         toast.success("Welcome back!");
       }
     } catch (err: any) {
@@ -116,6 +119,7 @@ export default function AuthPage() {
     try {
       const provider = new GoogleAuthProvider();
       await signInWithPopup(auth, provider);
+      api.post("/auth/login-event", { provider: "google", isSignup: false }).catch(() => {});
       toast.success("Welcome to GoTripo!");
     } catch (err: any) {
       toast.error(err.message || "Google sign-in failed");
