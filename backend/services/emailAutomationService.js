@@ -8,6 +8,7 @@ const {
   sendFeedbackRequestEmail,
   sendNewPlanAddedEmail,
   sendWeeklyTravelDigest,
+  getLastEmailError,
 } = require("./emailService");
 
 const LOGIN_EMAIL_COOLDOWN_MS = 10 * 60 * 1000; // 10 minutes
@@ -248,21 +249,30 @@ async function runRegularEmailAutomationCycle({ force = false } = {}) {
 
     const users = await User.find(userFilter).limit(200);
     let sentCount = 0;
+    let failedCount = 0;
+    const batchSize = 10;
 
-    for (const user of users) {
-      const token = await ensureUnsubscribeToken(user);
-      const ok = await sendWeeklyTravelDigest(user.email, user.name, {
-        newPlans,
-        announcements,
-        unsubscribeToken: token,
-      });
-      if (ok) {
-        sentCount += 1;
-        await User.updateOne(
-          { _id: user._id },
-          { $set: { "emailAutomation.lastDigestEmailAt": now } }
-        );
-      }
+    for (let i = 0; i < users.length; i += batchSize) {
+      const batch = users.slice(i, i + batchSize);
+      await Promise.all(
+        batch.map(async (user) => {
+          const token = await ensureUnsubscribeToken(user);
+          const ok = await sendWeeklyTravelDigest(user.email, user.name, {
+            newPlans,
+            announcements,
+            unsubscribeToken: token,
+          });
+          if (ok) {
+            sentCount += 1;
+            await User.updateOne(
+              { _id: user._id },
+              { $set: { "emailAutomation.lastDigestEmailAt": now } }
+            );
+          } else {
+            failedCount += 1;
+          }
+        })
+      );
     }
 
     lastCycleAt = now;
@@ -270,7 +280,14 @@ async function runRegularEmailAutomationCycle({ force = false } = {}) {
     if (sentCount > 0) {
       console.log(`✅ Automated regular update digest sent to ${sentCount} users.`);
     }
-    return { sentCount, checkedUsers: users.length, newPlansCount: newPlans.length, announcementsCount: announcements.length };
+    return {
+      sentCount,
+      failedCount,
+      checkedUsers: users.length,
+      newPlansCount: newPlans.length,
+      announcementsCount: announcements.length,
+      lastError: sentCount === 0 && failedCount > 0 ? getLastEmailError() : null,
+    };
   } catch (err) {
     console.error("❌ Email automation cycle error:", err.message);
     return { error: err.message };
@@ -338,6 +355,7 @@ async function getAutomationStats() {
     lastCycleSentCount,
     schedulerActive: Boolean(schedulerTimer),
     emailConfigured: Boolean(process.env.EMAIL_USER && process.env.EMAIL_PASS),
+    lastEmailError: getLastEmailError(),
   };
 }
 

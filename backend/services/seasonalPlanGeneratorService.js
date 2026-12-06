@@ -131,23 +131,78 @@ Keep cities well-known in India with reliable OpenStreetMap/tourist POIs.`;
 }
 
 /**
- * Fetch live destination image & concise description from Wikipedia REST API.
+ * Fetch live destination image & concise description from Wikipedia REST API
+ * (retrying with ", India" if the base title is a disambiguation page).
  */
 async function fetchLiveDestinationMeta(city) {
-  try {
-    const url = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(city)}`;
-    const res = await axios.get(url, {
-      timeout: 5000,
-      headers: { "User-Agent": "GoTripo-Planner/1.0" },
-    });
-    const data = res.data || {};
-    return {
-      image: data.originalimage?.source || data.thumbnail?.source || "",
-      extract: data.extract ? String(data.extract).split(". ").slice(0, 2).join(". ") + "." : "",
-    };
-  } catch {
-    return { image: "", extract: "" };
+  const queries = [city, `${city}, Himachal Pradesh`, `${city}, India`];
+  for (const q of queries) {
+    try {
+      const url = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(q)}`;
+      const res = await axios.get(url, {
+        timeout: 5000,
+        headers: { "User-Agent": "GoTripo-Planner/1.0" },
+      });
+      const data = res.data || {};
+      const extract = data.extract ? String(data.extract) : "";
+      if (data.type === "disambiguation" || /may refer to:?/i.test(extract)) {
+        continue;
+      }
+      return {
+        image: data.originalimage?.source || data.thumbnail?.source || "",
+        extract: extract ? extract.split(". ").slice(0, 2).join(". ") + "." : "",
+      };
+    } catch {
+      // Try next query variant
+    }
   }
+  return { image: "", extract: "" };
+}
+
+/**
+ * Fetch live weather using OpenWeather (if key present) or keyless Open-Meteo.
+ */
+async function fetchLiveWeatherSummary(city, season) {
+  const seasonLabel = season.charAt(0).toUpperCase() + season.slice(1);
+  if (process.env.OPENWEATHER_API_KEY) {
+    const forecast = await getForecast(city).catch(() => []);
+    const day0 = forecast[0];
+    if (day0) {
+      const hasSevereStorm = forecast.some((f) => /thunderstorm|extreme/i.test(f.main || ""));
+      return {
+        hasSevereStorm,
+        weatherNote: `${seasonLabel} • ${Math.round(day0.temp)}°C ${day0.main || ""}`.trim(),
+      };
+    }
+  }
+
+  try {
+    const geoRes = await axios.get(
+      `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=en&format=json`,
+      { timeout: 5000 }
+    );
+    const place = geoRes.data?.results?.[0];
+    if (place) {
+      const wxRes = await axios.get(
+        `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&current_weather=true`,
+        { timeout: 5000 }
+      );
+      const cw = wxRes.data?.current_weather;
+      if (cw && typeof cw.temperature === "number") {
+        const code = Number(cw.weathercode);
+        const condition =
+          code === 0 ? "Clear" : code <= 3 ? "Partly Cloudy" : code >= 95 ? "Thunderstorm" : code >= 71 ? "Snow" : code >= 51 ? "Rain" : "Mist";
+        return {
+          hasSevereStorm: code >= 95,
+          weatherNote: `${seasonLabel} • ${Math.round(cw.temperature)}°C ${condition}`,
+        };
+      }
+    }
+  } catch {
+    // Fallback cleanly
+  }
+
+  return { hasSevereStorm: false, weatherNote: `${seasonLabel} Season Pick` };
 }
 
 /**
@@ -182,18 +237,11 @@ async function generateAndPublishSeasonalPlan({ seasonOverride = null, sendEmail
     for (const candidate of candidates) {
       if (existingCities.has(candidate.city.toLowerCase())) continue;
 
-      const forecast = await getForecast(candidate.city).catch(() => []);
-      const day0 = forecast[0];
-      const hasSevereStorm = forecast.some((f) => /thunderstorm|extreme/i.test(f.main || ""));
-      if (hasSevereStorm && candidates.length > 1) continue;
+      const wx = await fetchLiveWeatherSummary(candidate.city, season);
+      if (wx.hasSevereStorm && candidates.length > 1) continue;
 
       chosen = candidate;
-      if (day0) {
-        const tempStr = typeof day0.temp === "number" ? `${Math.round(day0.temp)}°C` : "";
-        weatherSummary = `${season.charAt(0).toUpperCase() + season.slice(1)} • ${tempStr} ${day0.main || ""}`.trim();
-      } else {
-        weatherSummary = `${season.charAt(0).toUpperCase() + season.slice(1)} Season Pick`;
-      }
+      weatherSummary = wx.weatherNote;
       break;
     }
 

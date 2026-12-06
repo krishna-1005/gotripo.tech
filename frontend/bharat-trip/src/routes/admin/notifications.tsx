@@ -74,20 +74,41 @@ function AdminNotifications() {
     try {
       setRunningTrigger(type);
       const res = await api.post("/admin/email-automation/run", { type, force });
-      const sent = res.data?.result?.sentCount ?? 0;
+      const result = res.data?.result || {};
+      const sent = result.sentCount ?? 0;
       if (type === "seasonal-plan") {
-        const createdTitle = res.data?.result?.trip?.title;
+        const createdTitle = result.trip?.title;
         toast.success(
           createdTitle
             ? `Published seasonal plan "${createdTitle}" & emailed ${sent} subscriber(s)!`
-            : `Seasonal check complete (${res.data?.result?.reason || "up to date"}).`
+            : `Seasonal check complete (${result.reason || "up to date"}).`
         );
+      } else if (result.skipped) {
+        toast.warning(`Skipped (${type}): ${result.reason}`);
+      } else if (sent === 0 && (result.lastError || result.failedCount > 0)) {
+        toast.error(`0 emails sent (${type}): ${result.lastError || "SMTP delivery failed"}`);
+      } else if (sent === 0 && result.checkedUsers === 0) {
+        toast.warning(`0 eligible users matched for ${type}.`);
       } else {
         toast.success(`Automation completed (${type}): ${sent} email(s) sent.`);
       }
       fetchAutomationStats();
     } catch (err: any) {
       toast.error(err?.response?.data?.error || "Failed to run email automation");
+    } finally {
+      setRunningTrigger(null);
+    }
+  };
+
+  const handleTestEmail = async () => {
+    try {
+      setRunningTrigger("test");
+      const res = await api.post("/admin/test-email");
+      toast.success(res.data?.message || "Test email sent! Check your inbox.");
+      fetchAutomationStats();
+    } catch (err: any) {
+      const details = err?.response?.data?.details || err?.response?.data?.error || "Test email failed";
+      toast.error(details);
     } finally {
       setRunningTrigger(null);
     }
@@ -162,7 +183,7 @@ function AdminNotifications() {
         <div className="rounded-3xl border border-border bg-card p-6 shadow-sm space-y-5">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Sparkles className="size-4 text-primary" />
                 <h2 className="text-lg font-display font-bold">Automated Email Engine</h2>
                 <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
@@ -172,10 +193,28 @@ function AdminNotifications() {
                 }`}>
                   {automationStats?.schedulerActive ? "Scheduler Active" : "Loading"}
                 </span>
+                {automationStats && (
+                  <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
+                    automationStats.emailConfigured && !automationStats.lastEmailError
+                      ? "bg-emerald-500/10 text-emerald-500"
+                      : "bg-red-500/10 text-red-500"
+                  }`}>
+                    {!automationStats.emailConfigured
+                      ? "Missing EMAIL_USER / EMAIL_PASS"
+                      : automationStats.lastEmailError
+                        ? "SMTP Error"
+                        : "SMTP Ready"}
+                  </span>
+                )}
               </div>
               <p className="text-xs text-muted-foreground mt-1">
                 Automatically sends login security alerts &amp; feedback prompts on sign-in, plus regular new-plan &amp; update digests every {automationStats?.digestIntervalDays ?? 3} days.
               </p>
+              {automationStats?.lastEmailError && (
+                <p className="text-xs text-red-500 font-medium mt-1">
+                  Last SMTP Error: {automationStats.lastEmailError}
+                </p>
+              )}
             </div>
             <div className="flex flex-wrap gap-2">
               <button
@@ -213,6 +252,15 @@ function AdminNotifications() {
               >
                 {runningTrigger === "feedback" ? <Loader2 className="size-3.5 animate-spin" /> : <MessageSquareHeart className="size-3.5" />}
                 Send Feedback Mail
+              </button>
+              <button
+                type="button"
+                disabled={runningTrigger !== null}
+                onClick={handleTestEmail}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-secondary border border-border text-xs font-bold hover:bg-secondary/80 disabled:opacity-50 transition"
+              >
+                {runningTrigger === "test" ? <Loader2 className="size-3.5 animate-spin" /> : <Mail className="size-3.5" />}
+                Test My Email
               </button>
             </div>
           </div>

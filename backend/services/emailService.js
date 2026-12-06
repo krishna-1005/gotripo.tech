@@ -17,10 +17,14 @@ const getUnsubscribeUrl = (unsubscribeToken) =>
 
 let transporter = null;
 let isVerified = false;
+let lastEmailError = null;
+
+const getLastEmailError = () => lastEmailError;
 
 const getTransporter = async () => {
   if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
-    console.warn("❌ EMAIL_USER or EMAIL_PASS missing in environment variables.");
+    lastEmailError = "EMAIL_USER or EMAIL_PASS missing in environment variables.";
+    console.warn("❌", lastEmailError);
     return null;
   }
 
@@ -35,6 +39,9 @@ const getTransporter = async () => {
     },
     pool: true,
     maxConnections: 5,
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 15000,
   };
 
   transporter = nodemailer.createTransport(config);
@@ -43,7 +50,9 @@ const getTransporter = async () => {
     await transporter.verify();
     console.log("✅ Email transporter verified and ready to send.");
     isVerified = true;
+    lastEmailError = null;
   } catch (error) {
+    lastEmailError = error.message;
     console.error("❌ Email transporter verification failed:", error.message);
     isVerified = false;
     // We still return it, but next call will try to re-verify or it will fail on send
@@ -439,9 +448,11 @@ async function sendWeeklyTravelDigest(email, name, digestData = {}) {
 
   try {
     await currentTransporter.sendMail(mailOptions);
+    lastEmailError = null;
     console.log(`✅ Regular digest sent to ${email}`);
     return true;
   } catch (error) {
+    lastEmailError = error.message;
     console.error(`❌ Failed to send regular digest to ${email}:`, error.message);
     return false;
   }
@@ -505,9 +516,11 @@ async function sendFeedbackRequestEmail(email, name, options = {}) {
 
   try {
     await currentTransporter.sendMail(mailOptions);
+    lastEmailError = null;
     console.log(`✅ Feedback request email sent to ${email}`);
     return true;
   } catch (error) {
+    lastEmailError = error.message;
     console.error(`❌ Failed to send feedback email to ${email}:`, error.message);
     return false;
   }
@@ -570,9 +583,11 @@ async function sendNewPlanAddedEmail(email, name, planDetails, unsubscribeToken)
 
   try {
     await currentTransporter.sendMail(mailOptions);
+    lastEmailError = null;
     console.log(`✅ New plan email sent to ${email}`);
     return true;
   } catch (error) {
+    lastEmailError = error.message;
     console.error(`❌ Failed to send new plan email to ${email}:`, error.message);
     return false;
   }
@@ -646,5 +661,6 @@ module.exports = {
   sendInterestingFactEmail,
   sendFeedbackRequestEmail,
   sendNewPlanAddedEmail,
-  sendTestEmail
+  sendTestEmail,
+  getLastEmailError
 };
