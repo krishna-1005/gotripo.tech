@@ -13,6 +13,40 @@ import { getNextThreeMonths } from "@/lib/utils";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { trackEvent } from "@/lib/analytics";
+import { usePlaceImage } from "@/hooks/usePlaceImage";
+
+function StopThumbnail({
+  name,
+  city,
+  category,
+  stepNumber,
+  accentColor,
+}: {
+  name: string;
+  city?: string;
+  category?: string;
+  stepNumber: number;
+  accentColor: string;
+}) {
+  const { src, handleError } = usePlaceImage({ name, city, category });
+  return (
+    <div className="relative size-16 sm:size-20 rounded-2xl overflow-hidden border border-border bg-secondary shrink-0 shadow-sm">
+      <img
+        src={src}
+        alt={name}
+        loading="lazy"
+        onError={handleError}
+        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+      />
+      <span
+        className="absolute top-1.5 left-1.5 size-5 rounded-lg text-[10px] font-black text-white flex items-center justify-center shadow-md"
+        style={{ backgroundColor: accentColor }}
+      >
+        {stepNumber}
+      </span>
+    </div>
+  );
+}
 
 const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
   plane: Plane,
@@ -238,16 +272,14 @@ function TripDetailsContent() {
                             return (
                               <div key={i} className="relative group px-4 sm:px-6 py-5 hover:bg-secondary/30 transition-colors">
                                 <div className="flex items-start gap-4">
-                                  {/* Step number + icon stacked */}
-                                  <div className="flex flex-col items-center gap-1 shrink-0">
-                                    <div
-                                      className="size-12 rounded-2xl flex items-center justify-center"
-                                      style={{ backgroundColor: cfg.color + "20", border: `1.5px solid ${cfg.color}40` }}
-                                    >
-                                      <Icon className="size-5" style={{ color: cfg.color }} />
-                                    </div>
-                                    <span className="text-[9px] font-black text-muted-foreground uppercase tracking-widest">{pIdx1}</span>
-                                  </div>
+                                  {/* Place thumbnail + step badge */}
+                                  <StopThumbnail
+                                    name={it.place}
+                                    city={d.name}
+                                    category={it.icon}
+                                    stepNumber={pIdx1}
+                                    accentColor={cfg.color}
+                                  />
 
                                   {/* Content */}
                                   <div className="flex-1 min-w-0">

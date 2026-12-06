@@ -21,6 +21,7 @@ import {
   Zap
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { usePlaceImage } from "@/hooks/usePlaceImage";
 
 interface PlaceDetailModalProps {
   isOpen: boolean;
@@ -39,6 +40,14 @@ const CategoryIcon = ({ category, className }: { category: string, className?: s
 };
 
 export const PlaceDetailModal = ({ isOpen, onClose, place }: PlaceDetailModalProps) => {
+  const placeTitle = place?.name || place?.place || place?.title || "";
+  const { src: placeImgSrc, handleError: handlePlaceImgError } = usePlaceImage({
+    name: placeTitle,
+    city: place?.city,
+    category: place?.category || place?.type,
+    existingUrl: place?.image || place?.imageUrl,
+  });
+
   if (!place) return null;
 
   const handleGetDirections = () => {
@@ -59,8 +68,9 @@ export const PlaceDetailModal = ({ isOpen, onClose, place }: PlaceDetailModalPro
         {/* Header/Hero section */}
         <div className="relative h-60 flex items-end overflow-hidden p-6">
           <img 
-            src={`https://images.unsplash.com/photo-1548013146-72479768bbaa?auto=format&fit=crop&q=80&w=800&sig=${encodeURIComponent(place.name || place.place || place.title)}`} 
-            alt={place.name || place.place} 
+            src={placeImgSrc} 
+            alt={placeTitle} 
+            onError={handlePlaceImgError}
             className="absolute inset-0 w-full h-full object-cover" 
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent" />

@@ -304,8 +304,8 @@ function MoodSearch() {
     const key = Object.keys(imageMap).find(k => k.toLowerCase() === name.toLowerCase());
     if (key) return imageMap[key];
     
-    // 3. Dynamic Unsplash fallback as a last resort
-    return `https://images.unsplash.com/photo-1548013146-72479768bbaa?auto=format&fit=crop&q=80&w=800&q=80&sig=${encodeURIComponent(name)}`;
+    // 3. Dynamic local winter fallback as a last resort
+    return himalayas;
   };
 
   const updateSuggestions = useCallback(async (currentVibe: any) => {
