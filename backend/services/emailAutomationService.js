@@ -9,6 +9,8 @@ const {
   sendNewPlanAddedEmail,
   sendWeeklyTravelDigest,
   getLastEmailError,
+  getActiveEmailProvider,
+  isEmailConfigured,
 } = require("./emailService");
 
 const LOGIN_EMAIL_COOLDOWN_MS = 10 * 60 * 1000; // 10 minutes
@@ -200,7 +202,7 @@ async function runRegularEmailAutomationCycle({ force = false } = {}) {
   if (isCycleRunning) {
     return { skipped: true, reason: "already_running" };
   }
-  if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
+  if (!isEmailConfigured()) {
     return { skipped: true, reason: "email_credentials_missing" };
   }
 
@@ -256,6 +258,7 @@ async function runRegularEmailAutomationCycle({ force = false } = {}) {
 
     for (let i = 0; i < users.length; i += batchSize) {
       const batch = users.slice(i, i + batchSize);
+      let batchSuccess = 0;
       await Promise.all(
         batch.map(async (user) => {
           const token = await ensureUnsubscribeToken(user);
@@ -266,6 +269,7 @@ async function runRegularEmailAutomationCycle({ force = false } = {}) {
           });
           if (ok) {
             sentCount += 1;
+            batchSuccess += 1;
             await User.updateOne(
               { _id: user._id },
               { $set: { "emailAutomation.lastDigestEmailAt": now } }
@@ -275,6 +279,13 @@ async function runRegularEmailAutomationCycle({ force = false } = {}) {
           }
         })
       );
+
+      // Stop early on fatal transport/connection errors (e.g. Render SMTP port block) instead of hanging for minutes
+      const currentErr = getLastEmailError() || "";
+      if (batchSuccess === 0 && /timeout|EAUTH|ETIMEDOUT|ECONNREFUSED|ENOTFOUND|API error/i.test(currentErr)) {
+        console.warn(`⚠️ Stopping digest cycle early due to mail transport error: ${currentErr}`);
+        break;
+      }
     }
 
     lastCycleAt = now;
@@ -356,7 +367,8 @@ async function getAutomationStats() {
     lastCycleAt,
     lastCycleSentCount,
     schedulerActive: Boolean(schedulerTimer),
-    emailConfigured: Boolean(process.env.EMAIL_USER && process.env.EMAIL_PASS),
+    emailConfigured: isEmailConfigured(),
+    emailProvider: getActiveEmailProvider(),
     lastEmailError: getLastEmailError(),
   };
 }

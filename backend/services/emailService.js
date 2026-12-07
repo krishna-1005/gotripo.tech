@@ -1,4 +1,5 @@
 const nodemailer = require("nodemailer");
+const axios = require("axios");
 
 const getFrontendUrl = () => process.env.FRONTEND_URL || "https://gotripo.tech";
 const getBackendUrl = () => process.env.BACKEND_URL || process.env.RENDER_EXTERNAL_URL || "https://bharat-trip.onrender.com";
@@ -7,87 +8,185 @@ const getUnsubscribeUrl = (unsubscribeToken) =>
     ? `${getBackendUrl()}/api/public/unsubscribe?token=${encodeURIComponent(unsubscribeToken)}`
     : `${getFrontendUrl()}/settings`;
 
-/* 
-  SECURITY NOTE: 
-  To use Gmail, you MUST use an "App Password" if 2FA is enabled.
-  1. Go to Google Account -> Security
-  2. 2-Step Verification -> App Passwords
-  3. Generate a password for "Mail" and "Other (GoTripo)"
-*/
-
 let transporter = null;
-let isVerified = false;
 let lastEmailError = null;
 
 const getLastEmailError = () => lastEmailError;
 
-const getTransporter = async () => {
+const getActiveEmailProvider = () => {
+  if (process.env.BREVO_API_KEY) return "Brevo HTTPS API";
+  if (process.env.RESEND_API_KEY) return "Resend HTTPS API";
+  if (process.env.EMAIL_USER && process.env.EMAIL_PASS) return "Gmail SMTP";
+  return "Not Configured";
+};
+
+const isEmailConfigured = () => getActiveEmailProvider() !== "Not Configured";
+
+function parseFromHeader(fromStr) {
+  const fallbackEmail = process.env.EMAIL_FROM || process.env.EMAIL_USER || "noreply@gotripo.tech";
+  const match = String(fromStr || "").match(/^"?([^"<]+)"?\s*<([^>]+)>$/);
+  if (match) {
+    return { name: match[1].trim(), email: process.env.EMAIL_FROM || match[2].trim() };
+  }
+  return { name: "GoTripo", email: fallbackEmail };
+}
+
+function normalizeRecipients(val) {
+  if (!val) return [];
+  if (Array.isArray(val)) return val.map((v) => String(v).trim()).filter(Boolean);
+  return String(val)
+    .split(",")
+    .map((v) => v.trim())
+    .filter(Boolean);
+}
+
+const getSmtpTransporter = () => {
   if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
-    lastEmailError = "EMAIL_USER or EMAIL_PASS missing in environment variables.";
-    console.warn("❌", lastEmailError);
     return null;
   }
+  if (transporter) return transporter;
 
-  if (transporter && isVerified) return transporter;
-
-  // Primary configuration: Gmail Service
-  const config = {
-    service: "gmail",
+  transporter = nodemailer.createTransport({
+    host: "smtp.gmail.com",
+    port: 465,
+    secure: true,
     auth: {
       user: process.env.EMAIL_USER,
       pass: process.env.EMAIL_PASS,
     },
-    pool: true,
-    maxConnections: 5,
-    connectionTimeout: 10000,
-    greetingTimeout: 10000,
-    socketTimeout: 15000,
-  };
-
-  transporter = nodemailer.createTransport(config);
-
-  try {
-    await transporter.verify();
-    console.log("✅ Email transporter verified and ready to send.");
-    isVerified = true;
-    lastEmailError = null;
-  } catch (error) {
-    lastEmailError = error.message;
-    console.error("❌ Email transporter verification failed:", error.message);
-    isVerified = false;
-    // We still return it, but next call will try to re-verify or it will fail on send
-  }
+    connectionTimeout: 8000,
+    greetingTimeout: 8000,
+    socketTimeout: 10000,
+  });
 
   return transporter;
 };
 
 /**
+ * Unified mail dispatcher:
+ * Prefers HTTPS Email APIs (Brevo / Resend) so Render Free Tier never hits blocked SMTP ports,
+ * falling back to Gmail SMTP when running locally or on paid instances.
+ */
+async function dispatchMail(mailOptions) {
+  const sender = parseFromHeader(mailOptions.from);
+  const toList = normalizeRecipients(mailOptions.to);
+  const bccList = normalizeRecipients(mailOptions.bcc);
+
+  // 1. Brevo HTTP API (Port 443 — works on Render Free Tier)
+  if (process.env.BREVO_API_KEY) {
+    const payload = {
+      sender,
+      to: (toList.length ? toList : [sender.email]).map((email) => ({ email })),
+      ...(bccList.length ? { bcc: bccList.map((email) => ({ email })) } : {}),
+      subject: mailOptions.subject,
+      htmlContent: mailOptions.html,
+      ...(Array.isArray(mailOptions.attachments) && mailOptions.attachments.length
+        ? {
+            attachment: mailOptions.attachments.map((att) => ({
+              name: att.filename,
+              content: Buffer.isBuffer(att.content)
+                ? att.content.toString("base64")
+                : Buffer.from(att.content).toString("base64"),
+            })),
+          }
+        : {}),
+    };
+
+    try {
+      const res = await axios.post("https://api.brevo.com/v3/smtp/email", payload, {
+        headers: {
+          "api-key": process.env.BREVO_API_KEY,
+          "Content-Type": "application/json",
+        },
+        timeout: 12000,
+      });
+      lastEmailError = null;
+      return { messageId: res.data?.messageId || "brevo-sent" };
+    } catch (err) {
+      const msg = err.response?.data?.message || err.message;
+      lastEmailError = `Brevo API error: ${msg}`;
+      throw new Error(lastEmailError);
+    }
+  }
+
+  // 2. Resend HTTP API (Port 443 — works on Render Free Tier)
+  if (process.env.RESEND_API_KEY) {
+    const resendFrom = process.env.RESEND_FROM || process.env.EMAIL_FROM || `${sender.name} <onboarding@resend.dev>`;
+    const payload = {
+      from: resendFrom,
+      to: toList.length ? toList : [sender.email],
+      ...(bccList.length ? { bcc: bccList } : {}),
+      subject: mailOptions.subject,
+      html: mailOptions.html,
+      ...(Array.isArray(mailOptions.attachments) && mailOptions.attachments.length
+        ? {
+            attachments: mailOptions.attachments.map((att) => ({
+              filename: att.filename,
+              content: Buffer.isBuffer(att.content)
+                ? att.content.toString("base64")
+                : Buffer.from(att.content).toString("base64"),
+            })),
+          }
+        : {}),
+    };
+
+    try {
+      const res = await axios.post("https://api.resend.com/emails", payload, {
+        headers: {
+          Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+        timeout: 12000,
+      });
+      lastEmailError = null;
+      return { messageId: res.data?.id || "resend-sent" };
+    } catch (err) {
+      const msg = err.response?.data?.message || err.message;
+      lastEmailError = `Resend API error: ${msg}`;
+      throw new Error(lastEmailError);
+    }
+  }
+
+  // 3. Gmail SMTP fallback (localhost or paid Render)
+  const smtp = getSmtpTransporter();
+  if (!smtp) {
+    lastEmailError = "No email provider configured (set BREVO_API_KEY, RESEND_API_KEY, or EMAIL_USER/EMAIL_PASS).";
+    throw new Error(lastEmailError);
+  }
+
+  try {
+    const info = await smtp.sendMail(mailOptions);
+    lastEmailError = null;
+    return info;
+  } catch (err) {
+    lastEmailError = err.message;
+    throw err;
+  }
+}
+
+/**
  * Send a test email to verify credentials
  */
 async function sendTestEmail(targetEmail) {
-  const currentTransporter = await getTransporter();
-  if (!currentTransporter) {
-    throw new Error("Transporter not initialized. Check EMAIL_USER/PASS.");
-  }
-
+  const provider = getActiveEmailProvider();
   const mailOptions = {
-    from: `"GoTripo Debug" <${process.env.EMAIL_USER}>`,
+    from: `"GoTripo Debug" <${process.env.EMAIL_FROM || process.env.EMAIL_USER}>`,
     to: targetEmail,
     subject: "GoTripo Email Test 🧪",
     html: `
       <div style="font-family: sans-serif; padding: 20px;">
         <h2>Email Test Successful!</h2>
         <p>If you are reading this, your GoTripo email configuration is working perfectly.</p>
-        <p><strong>Configured User:</strong> ${process.env.EMAIL_USER}</p>
+        <p><strong>Provider:</strong> ${provider}</p>
         <p><strong>Timestamp:</strong> ${new Date().toLocaleString()}</p>
       </div>
     `,
   };
 
   try {
-    const info = await currentTransporter.sendMail(mailOptions);
+    const info = await dispatchMail(mailOptions);
     console.log("✅ Test email sent:", info.messageId);
-    return { success: true, messageId: info.messageId };
+    return { success: true, provider, messageId: info.messageId };
   } catch (error) {
     console.error("❌ Test email failed:", error.message);
     throw error;
@@ -99,8 +198,7 @@ async function sendTestEmail(targetEmail) {
  */
 async function sendUpdateEmail(emails, subject, content) {
   console.log(`📧 Attempting to send update email to ${emails.length} recipients...`);
-  const currentTransporter = await getTransporter();
-  if (!currentTransporter) return;
+  if (!isEmailConfigured()) return;
 
   // Gmail has limits on BCC recipients (usually ~100 per mail). 
   // For larger lists, we should batch them.
@@ -139,7 +237,7 @@ async function sendUpdateEmail(emails, subject, content) {
     };
 
     try {
-      await currentTransporter.sendMail(mailOptions);
+      await dispatchMail(mailOptions);
       console.log(`✅ Update email batch sent successfully (${i + batch.length}/${emails.length}).`);
     } catch (error) {
       console.error(`❌ Failed to send update email batch starting at ${i}:`, error.message);
@@ -152,12 +250,7 @@ async function sendUpdateEmail(emails, subject, content) {
  */
 async function sendWelcomeEmail(email, name) {
   console.log(`📧 Attempting to send welcome email to: ${email}`);
-  
-  const currentTransporter = await getTransporter();
-  if (!currentTransporter) {
-    console.warn(`⚠️ Skipping welcome email for ${email}: Transporter not initialized. Check EMAIL_USER/PASS.`);
-    return;
-  }
+  if (!isEmailConfigured()) return;
 
   const firstName = name ? name.split(" ")[0] : "Traveler";
 
@@ -207,7 +300,7 @@ async function sendWelcomeEmail(email, name) {
   };
 
   try {
-    await currentTransporter.sendMail(mailOptions);
+    await dispatchMail(mailOptions);
     console.log(`✅ Welcome email sent to ${email}`);
   } catch (error) {
     console.error(`❌ Failed to send welcome email to ${email}:`, error.message);
@@ -219,8 +312,7 @@ async function sendWelcomeEmail(email, name) {
  */
 async function sendLoginNotificationEmail(email, name, meta = {}) {
   console.log(`📧 Attempting to send login notification to: ${email}`);
-  const currentTransporter = await getTransporter();
-  if (!currentTransporter) return false;
+  if (!isEmailConfigured()) return false;
 
   const firstName = name ? name.split(" ")[0] : "Traveler";
   const loginTime = new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" });
@@ -279,7 +371,7 @@ async function sendLoginNotificationEmail(email, name, meta = {}) {
   };
 
   try {
-    await currentTransporter.sendMail(mailOptions);
+    await dispatchMail(mailOptions);
     console.log(`✅ Login notification email sent to ${email}`);
     return true;
   } catch (error) {
@@ -293,10 +385,8 @@ async function sendLoginNotificationEmail(email, name, meta = {}) {
  * Send notification to admin when a new job application is submitted
  */
 async function sendJobApplicationNotification(application) {
-  const currentTransporter = await getTransporter();
   const adminEmail = process.env.ADMIN_EMAIL || process.env.EMAIL_USER;
-  
-  if (!currentTransporter || !adminEmail) return;
+  if (!isEmailConfigured() || !adminEmail) return;
 
   const resumeLinkButton = application.resume
     ? `<a href="${application.resume}" style="background-color: #10b981; color: white; padding: 12px 24px; border-radius: 8px; text-decoration: none; font-weight: bold; margin-right: 10px;">View Resume Link</a>`
@@ -343,7 +433,7 @@ async function sendJobApplicationNotification(application) {
   };
 
   try {
-    await currentTransporter.sendMail(mailOptions);
+    await dispatchMail(mailOptions);
     console.log(`✅ Admin notification sent for application from ${application.email}`);
   } catch (error) {
     console.error("❌ Failed to send admin notification:", error.message);
@@ -355,8 +445,7 @@ async function sendJobApplicationNotification(application) {
  */
 async function sendWeeklyTravelDigest(email, name, digestData = {}) {
   console.log(`📧 Attempting to send Regular Updates Digest to: ${email}`);
-  const currentTransporter = await getTransporter();
-  if (!currentTransporter) return false;
+  if (!isEmailConfigured()) return false;
 
   const firstName = name ? name.split(" ")[0] : "Traveler";
   const frontendUrl = getFrontendUrl();
@@ -447,12 +536,10 @@ async function sendWeeklyTravelDigest(email, name, digestData = {}) {
   };
 
   try {
-    await currentTransporter.sendMail(mailOptions);
-    lastEmailError = null;
+    await dispatchMail(mailOptions);
     console.log(`✅ Regular digest sent to ${email}`);
     return true;
   } catch (error) {
-    lastEmailError = error.message;
     console.error(`❌ Failed to send regular digest to ${email}:`, error.message);
     return false;
   }
@@ -463,8 +550,7 @@ async function sendWeeklyTravelDigest(email, name, digestData = {}) {
  */
 async function sendFeedbackRequestEmail(email, name, options = {}) {
   console.log(`📧 Attempting to send Feedback Request email to: ${email}`);
-  const currentTransporter = await getTransporter();
-  if (!currentTransporter) return false;
+  if (!isEmailConfigured()) return false;
 
   const firstName = name ? name.split(" ")[0] : "Traveler";
   const frontendUrl = getFrontendUrl();
@@ -515,12 +601,10 @@ async function sendFeedbackRequestEmail(email, name, options = {}) {
   };
 
   try {
-    await currentTransporter.sendMail(mailOptions);
-    lastEmailError = null;
+    await dispatchMail(mailOptions);
     console.log(`✅ Feedback request email sent to ${email}`);
     return true;
   } catch (error) {
-    lastEmailError = error.message;
     console.error(`❌ Failed to send feedback email to ${email}:`, error.message);
     return false;
   }
@@ -531,8 +615,7 @@ async function sendFeedbackRequestEmail(email, name, options = {}) {
  */
 async function sendNewPlanAddedEmail(email, name, planDetails, unsubscribeToken) {
   console.log(`📧 Attempting to send New Plan Added email to: ${email}`);
-  const currentTransporter = await getTransporter();
-  if (!currentTransporter) return false;
+  if (!isEmailConfigured()) return false;
 
   const firstName = name ? name.split(" ")[0] : "Traveler";
   const frontendUrl = getFrontendUrl();
@@ -582,12 +665,10 @@ async function sendNewPlanAddedEmail(email, name, planDetails, unsubscribeToken)
   };
 
   try {
-    await currentTransporter.sendMail(mailOptions);
-    lastEmailError = null;
+    await dispatchMail(mailOptions);
     console.log(`✅ New plan email sent to ${email}`);
     return true;
   } catch (error) {
-    lastEmailError = error.message;
     console.error(`❌ Failed to send new plan email to ${email}:`, error.message);
     return false;
   }
@@ -598,8 +679,7 @@ async function sendNewPlanAddedEmail(email, name, planDetails, unsubscribeToken)
  */
 async function sendInterestingFactEmail(email, name, fact, destination) {
   console.log(`📧 Attempting to send interesting fact to: ${email}`);
-  const currentTransporter = await getTransporter();
-  if (!currentTransporter) return;
+  if (!isEmailConfigured()) return;
 
   const firstName = name ? name.split(" ")[0] : "Traveler";
   
@@ -645,7 +725,7 @@ async function sendInterestingFactEmail(email, name, fact, destination) {
   };
 
   try {
-    await currentTransporter.sendMail(mailOptions);
+    await dispatchMail(mailOptions);
     console.log(`✅ Interesting fact email sent to ${email}`);
   } catch (error) {
     console.error(`❌ Failed to send interesting fact email to ${email}:`, error.message);
@@ -662,5 +742,7 @@ module.exports = {
   sendFeedbackRequestEmail,
   sendNewPlanAddedEmail,
   sendTestEmail,
-  getLastEmailError
+  getLastEmailError,
+  getActiveEmailProvider,
+  isEmailConfigured
 };

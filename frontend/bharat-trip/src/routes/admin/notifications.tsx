@@ -200,10 +200,10 @@ function AdminNotifications() {
                       : "bg-red-500/10 text-red-500"
                   }`}>
                     {!automationStats.emailConfigured
-                      ? "Missing EMAIL_USER / EMAIL_PASS"
+                      ? "Missing Email Credentials"
                       : automationStats.lastEmailError
-                        ? "SMTP Error"
-                        : "SMTP Ready"}
+                        ? "Mail Transport Error"
+                        : `${automationStats.emailProvider || "SMTP"} Ready`}
                   </span>
                 )}
               </div>
@@ -212,7 +212,9 @@ function AdminNotifications() {
               </p>
               {automationStats?.lastEmailError && (
                 <p className="text-xs text-red-500 font-medium mt-1">
-                  Last SMTP Error: {automationStats.lastEmailError}
+                  Last Error: {automationStats.lastEmailError}
+                  {/timeout|ETIMEDOUT/i.test(automationStats.lastEmailError) &&
+                    " — Render Free Tier blocks SMTP ports (465/587). Add BREVO_API_KEY or RESEND_API_KEY in Render Environment Variables to send over HTTPS."}
                 </p>
               )}
             </div>
