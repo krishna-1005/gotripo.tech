@@ -94,17 +94,17 @@ const ExpensePanel = ({ trip, isPreview = false }: { trip: any, isPreview?: bool
   const userBalance = netBalances[currentUserId || '']?.balance || 0;
 
   return (
-    <div className="rounded-3xl bg-card border border-border p-4 md:p-6 lg:p-8 shadow-soft relative overflow-hidden mb-8">
-      <div className="flex justify-between items-center mb-6">
+    <div className="rounded-3xl bg-card border border-border p-4 md:p-6 lg:p-8 shadow-soft relative overflow-hidden min-w-0 mb-8">
+      <div className="flex flex-wrap justify-between items-center gap-3 mb-6">
         <div className="flex items-center gap-3">
-            <h2 className="text-2xl font-bold font-display">Group Expenses</h2>
+            <h2 className="text-lg sm:text-2xl font-bold font-display">Group Expenses</h2>
         </div>
         {!isPreview && (
             <button 
                 onClick={() => setShowAddModal(true)}
-                className="bg-purple-600 text-white border-none px-5 py-2.5 rounded-xl cursor-pointer flex items-center gap-2 font-semibold text-sm shadow-lg shadow-purple-500/20 hover:bg-purple-500 transition-colors"
+                className="bg-purple-600 text-white border-none px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl cursor-pointer flex items-center gap-2 font-semibold text-xs sm:text-sm shadow-lg shadow-purple-500/20 hover:bg-purple-500 transition-colors shrink-0"
             >
-                <Plus size={18} /> Add expense
+                <Plus size={16} /> Add expense
             </button>
         )}
       </div>
@@ -134,7 +134,7 @@ const ExpensePanel = ({ trip, isPreview = false }: { trip: any, isPreview?: bool
 
       {activeTab === 'expenses' ? (
         <>
-          <div className="grid grid-cols-3 gap-4 mb-6">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 mb-6">
             <StatCard label="Total spent" value={`₹${totalSpent.toLocaleString()}`} />
             <StatCard label="Your share" value={`₹${userOwed.toLocaleString()}`} color="text-amber-500" />
             <StatCard label="Net Balance" value={`${userBalance >= 0 ? '+' : '-'}₹${Math.abs(userBalance).toLocaleString()}`} color={userBalance >= 0 ? "text-emerald-500" : "text-red-500"} />
@@ -148,13 +148,13 @@ const ExpensePanel = ({ trip, isPreview = false }: { trip: any, isPreview?: bool
               </div>
             ) : (
               expenses.slice(0, isPreview ? 3 : undefined).map((expense, idx) => (
-                <div key={idx} className="bg-secondary/30 p-4 px-5 flex items-center gap-4 rounded-2xl border border-border transition-transform cursor-default hover:bg-secondary/50">
-                  <div className="w-12 h-12 bg-secondary/50 rounded-xl flex items-center justify-center text-2xl border border-border">
+                <div key={idx} className="bg-secondary/30 p-3.5 sm:p-4 sm:px-5 flex items-center gap-3 sm:gap-4 rounded-2xl border border-border transition-transform cursor-default hover:bg-secondary/50 min-w-0">
+                  <div className="w-10 h-10 sm:w-12 sm:h-12 bg-secondary/50 rounded-xl flex items-center justify-center text-2xl border border-border shrink-0">
                       {React.createElement(CATEGORY_ICON[expense.category] || HelpCircle, { className: "size-5 text-muted-foreground" })}
                   </div>
-                  <div className="flex-1">
-                    <h4 className="text-base font-bold mb-1">{expense.title}</h4>
-                    <p className="text-muted-foreground text-[13px]">
+                  <div className="flex-1 min-w-0">
+                    <h4 className="text-sm sm:text-base font-bold mb-0.5 truncate">{expense.title}</h4>
+                    <p className="text-muted-foreground text-xs sm:text-[13px] truncate">
                       Paid by <span className="text-foreground">{expense.paidBy.name}</span> • {expense.splitBetween.length} people
                     </p>
                   </div>

@@ -149,7 +149,7 @@ const ItineraryBuilder = ({ trip }: { trip: any }) => {
   );
 
   return (
-    <div className="rounded-3xl bg-card border border-border p-4 md:p-6 lg:p-8 shadow-soft space-y-6 md:space-y-8">
+    <div className="rounded-3xl bg-card border border-border p-4 md:p-6 lg:p-8 shadow-soft space-y-6 md:space-y-8 min-w-0 overflow-hidden">
       {/* HEADER */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">

@@ -263,7 +263,7 @@ function Collab() {
 
   return (
     <AppShell>
-      <div className="flex flex-col lg:flex-row h-[calc(100vh-64px)] overflow-hidden relative">
+      <div className="flex flex-col lg:flex-row h-[calc(100dvh-128px)] lg:h-[calc(100vh-64px)] w-full min-w-0 overflow-hidden relative">
         {/* Rooms Sidebar - Responsive WhatsApp style */}
         <div className={cn(
           "w-full lg:w-80 border-r border-border bg-card flex flex-col shrink-0 transition-transform duration-300 lg:translate-x-0",
@@ -360,7 +360,7 @@ function Collab() {
 
         {/* Room Content */}
         <div className={cn(
-          "flex-1 bg-secondary/10 overflow-hidden flex flex-col",
+          "flex-1 min-w-0 w-full bg-secondary/10 overflow-hidden flex flex-col",
           !tripId && "hidden lg:flex"
         )}>
           {!tripId ? (
@@ -390,10 +390,10 @@ function Collab() {
               </div>
             </div>
           ) : (
-            <div className="flex-1 flex flex-col overflow-hidden">
+            <div className="flex-1 min-w-0 w-full flex flex-col overflow-hidden">
               {/* Room Header */}
-              <div className="h-20 border-b border-border bg-card px-4 lg:px-10 flex items-center justify-between shrink-0">
-                <div className="flex items-center gap-3 lg:gap-4 overflow-hidden">
+              <div className="h-16 sm:h-20 border-b border-border bg-card px-3 sm:px-4 lg:px-10 flex items-center justify-between gap-2 shrink-0">
+                <div className="flex items-center gap-2.5 sm:gap-3 lg:gap-4 min-w-0 flex-1">
                   <button 
                     onClick={() => navigate("/collaborate")}
                     className="lg:hidden p-2 rounded-lg hover:bg-secondary shrink-0 text-primary"
@@ -489,11 +489,11 @@ function Collab() {
               </div>
 
               {/* Room Body */}
-              <div className="flex-1 overflow-hidden">
-                <div className="h-full max-w-7xl mx-auto grid lg:grid-cols-[1fr_380px] gap-8 p-4 lg:p-8 overflow-y-auto lg:overflow-hidden">
+              <div className="flex-1 min-w-0 w-full overflow-hidden">
+                <div className="h-full w-full min-w-0 max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-6 lg:gap-8 p-3 sm:p-4 lg:p-8 overflow-y-auto overflow-x-hidden lg:overflow-hidden">
                   {/* Left Column: Discussion Features */}
                   <div className={cn(
-                    "space-y-8 pb-32 lg:overflow-y-auto pr-0 lg:pr-2",
+                    "min-w-0 w-full space-y-6 lg:space-y-8 pb-8 lg:pb-32 lg:overflow-y-auto pr-0 lg:pr-2",
                     activeTab === 'board' ? "block" : "hidden lg:block"
                   )}>
                   {currentTrip && <ProactiveAlerts tripId={tripId} destination={currentTrip.destination} />}
@@ -510,8 +510,8 @@ function Collab() {
                   </div>
                   {/* Right Column: Chat */}
                   <div className={cn(
-                    "rounded-3xl bg-card border border-border shadow-soft flex flex-col sticky top-6 lg:relative lg:top-0 transition-all overflow-hidden",
-                    activeTab === 'chat' ? "flex h-[calc(100vh-210px)]" : "hidden lg:flex lg:h-[calc(100vh-160px)]"
+                    "min-w-0 w-full rounded-3xl bg-card border border-border shadow-soft flex flex-col relative transition-all overflow-hidden",
+                    activeTab === 'chat' ? "flex h-[calc(100dvh-250px)] min-h-[380px]" : "hidden lg:flex lg:h-[calc(100vh-160px)]"
                   )}>
                     <div className="p-4 lg:p-5 border-b border-border bg-secondary/20 shrink-0">
                       <div className="font-display font-bold text-base lg:text-lg">Crew chat</div>

@@ -161,7 +161,7 @@ const DestinationBoard = ({ tripId, isOwner }: { tripId: string, isOwner: boolea
   if (loading) return <div className="p-12 text-center text-muted-foreground"><Loader2 className="animate-spin mx-auto mb-4" /> Loading board...</div>;
 
   return (
-    <div className="rounded-3xl bg-card border border-border p-4 md:p-6 lg:p-8 shadow-soft relative overflow-hidden mb-8">
+    <div className="rounded-3xl bg-card border border-border p-4 md:p-6 lg:p-8 shadow-soft relative overflow-hidden min-w-0 mb-8">
       {/* Locked Banner */}
       <AnimatePresence>
         {lockedDest && (

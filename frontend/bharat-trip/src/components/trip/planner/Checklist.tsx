@@ -112,7 +112,7 @@ export function Checklist({ tripId }: { tripId: string }) {
   }
 
   return (
-    <div className="rounded-3xl bg-card border border-border p-4 md:p-6 shadow-soft space-y-6">
+    <div className="rounded-3xl bg-card border border-border p-4 md:p-6 shadow-soft space-y-6 min-w-0 overflow-hidden">
       <div className="flex items-center gap-3">
         <div className="size-9 md:size-10 rounded-xl bg-[#1d9e75]/10 text-[#1d9e75] grid place-items-center shrink-0">
           <ListTodo className="size-5" />
@@ -141,7 +141,7 @@ export function Checklist({ tripId }: { tripId: string }) {
         </div>
 
         {/* CATEGORY TAG SELECTOR */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+        <div className="flex flex-wrap items-center gap-1.5 pb-1">
           <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider mr-1 shrink-0 flex items-center gap-1">
             <Tag className="size-3" /> Tag:
           </span>

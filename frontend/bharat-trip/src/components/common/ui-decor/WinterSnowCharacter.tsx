@@ -76,7 +76,7 @@ export function WinterSnowCharacter({
 
   if (minimized) {
     return (
-      <div className="fixed bottom-4 left-4 z-50 print:hidden flex items-center gap-2">
+      <div className="fixed bottom-20 left-3 lg:bottom-4 lg:left-4 z-50 print:hidden flex items-center gap-2">
         <button
           type="button"
           onClick={() => setMinimized(false)}
@@ -114,7 +114,7 @@ export function WinterSnowCharacter({
           draggingRef.current = false;
         }, 120);
       }}
-      className="fixed bottom-4 left-4 z-50 print:hidden select-none touch-none flex flex-col items-start"
+      className="fixed bottom-20 left-3 lg:bottom-4 lg:left-4 z-50 print:hidden select-none touch-none flex flex-col items-start scale-90 sm:scale-100 origin-bottom-left"
     >
       {/* Interactive Speech Bubble */}
       <AnimatePresence>
