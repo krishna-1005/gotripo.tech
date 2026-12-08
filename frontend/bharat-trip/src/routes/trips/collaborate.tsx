@@ -154,12 +154,21 @@ function Collab() {
   };
 
   const fetchTrip = async () => {
-    if (!tripId) return;
+    if (!tripId) return null;
     try {
       const res = await api.get(`/trips/${tripId}`);
       setCurrentTrip(res.data);
-    } catch (err) {
+      return res.data;
+    } catch (err: any) {
+      if (err?.response?.status === 404 || err?.response?.status === 400) {
+        toast.error("Room not found or has been deleted");
+        setCurrentTrip(null);
+        setMessages([]);
+        navigate("/collaborate", { replace: true });
+        return null;
+      }
       console.error("Failed to fetch trip", err);
+      return null;
     }
   };
 
@@ -178,8 +187,10 @@ function Collab() {
     try {
       await api.post(`/trips/${tripId}/join`);
       fetchTrip();
-    } catch (err) {
-      console.error("Failed to join trip", err);
+    } catch (err: any) {
+      if (err?.response?.status !== 404) {
+        console.error("Failed to join trip", err);
+      }
     }
   };
 
@@ -188,38 +199,60 @@ function Collab() {
   }, []);
 
   useEffect(() => {
-    if (tripId) {
-      fetchTrip();
+    if (!tripId) {
+      setCurrentTrip(null);
+      setMessages([]);
+      return;
+    }
+
+    let cancelled = false;
+    let joinedSocketRoom = false;
+
+    const initRoom = async () => {
+      const trip = await fetchTrip();
+      if (cancelled || !trip) return;
+
       fetchMessages();
       joinTrip();
 
       if (socket && user) {
         socket.connect();
         socket.emit('join:room', { tripId, userId: user.uid });
-
-        socket.on('message:receive', (msg: Message) => {
-          setMessages(prev => [...prev, msg]);
-        });
-
-        socket.on('itinerary:aiRegenerated', (newItinerary: any) => {
-          setCurrentTrip((prev: any) => prev ? ({ ...prev, itinerary: newItinerary }) : null);
-        });
-
-        socket.on('itinerary:updated', (newItinerary: any) => {
-          setCurrentTrip((prev: any) => prev ? ({ ...prev, itinerary: newItinerary }) : null);
-        });
-
-        return () => {
-          socket.emit('leave:room', { tripId, userId: user.uid });
-          socket.off('message:receive');
-          socket.off('itinerary:aiRegenerated');
-          socket.off('itinerary:updated');
-        };
+        joinedSocketRoom = true;
       }
-    } else {
-      setCurrentTrip(null);
-      setMessages([]);
+    };
+
+    initRoom();
+
+    if (socket && user) {
+      const handleReceiveMessage = (msg: Message) => {
+        setMessages(prev => [...prev, msg]);
+      };
+      const handleAiRegenerated = (newItinerary: any) => {
+        setCurrentTrip((prev: any) => prev ? ({ ...prev, itinerary: newItinerary }) : null);
+      };
+      const handleItineraryUpdated = (newItinerary: any) => {
+        setCurrentTrip((prev: any) => prev ? ({ ...prev, itinerary: newItinerary }) : null);
+      };
+
+      socket.on('message:receive', handleReceiveMessage);
+      socket.on('itinerary:aiRegenerated', handleAiRegenerated);
+      socket.on('itinerary:updated', handleItineraryUpdated);
+
+      return () => {
+        cancelled = true;
+        if (joinedSocketRoom) {
+          socket.emit('leave:room', { tripId, userId: user.uid });
+        }
+        socket.off('message:receive', handleReceiveMessage);
+        socket.off('itinerary:aiRegenerated', handleAiRegenerated);
+        socket.off('itinerary:updated', handleItineraryUpdated);
+      };
     }
+
+    return () => {
+      cancelled = true;
+    };
   }, [tripId, socket, user]);
 
   useEffect(() => {
@@ -525,8 +558,8 @@ function Collab() {
                     />
                   )}
                   {currentTrip && <ItineraryBuilder trip={currentTrip} />}
-                  <Checklist tripId={tripId} />
-                  <Polls tripId={tripId} />
+                  {currentTrip && <Checklist tripId={tripId} />}
+                  {currentTrip && <Polls tripId={tripId} />}
                   {currentTrip && <ExpensePanel trip={currentTrip} />}
                   </div>
                   {/* Right Column: Chat */}

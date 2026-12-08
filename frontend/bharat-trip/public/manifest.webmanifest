@@ -14,18 +14,18 @@
     },
     {
       "src": "/apple-touch-icon.png",
-      "sizes": "180x180",
+      "sizes": "64x64",
       "type": "image/png"
     },
     {
       "src": "/go-tripo-icon.png",
-      "sizes": "512x512",
+      "sizes": "64x64",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
       "src": "/gotripo-final-logo.png",
-      "sizes": "512x512",
+      "sizes": "2282x1856",
       "type": "image/png"
     }
   ]

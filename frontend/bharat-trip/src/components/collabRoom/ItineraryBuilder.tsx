@@ -202,10 +202,10 @@ const ItineraryBuilder = ({ trip }: { trip: any }) => {
       </div>
 
       {/* TIMELINE */}
-      <div className="flex flex-col gap-6 md:gap-8 relative">
+      <div className="flex flex-col gap-6 md:gap-8 relative min-w-0">
         {/* Connecting line */}
         {itinerary.length > 0 && (
-          <div className="absolute left-[17px] md:left-[21px] top-4 bottom-4 w-0.5 bg-border z-0" />
+          <div className="absolute left-[17px] sm:left-[21px] top-4 bottom-4 w-0.5 bg-border z-0" />
         )}
 
         {itinerary.length === 0 && !aiGenerating && (
@@ -274,33 +274,33 @@ const DaySection = ({ day, dayIndex, tripId, onActivityDeleted, onRemoveDay }: {
   };
 
   return (
-    <div className="flex flex-col gap-4 relative z-10">
+    <div className="flex flex-col gap-3 sm:gap-4 relative z-10 min-w-0">
       {/* DAY HEADER */}
-      <div className="flex items-center gap-4 group/day">
+      <div className="flex items-start sm:items-center gap-3 sm:gap-4 group/day min-w-0">
         <div 
-          className="w-11 h-11 rounded-2xl flex items-center justify-center border-4 border-card relative z-20 shadow-sm"
+          className="size-9 sm:size-11 shrink-0 rounded-xl sm:rounded-2xl flex items-center justify-center border-[3px] sm:border-4 border-card relative z-20 shadow-sm"
           style={{ backgroundColor: THEME_COLORS[day.theme] || '#1d9e75' }}
         >
-          <span className="text-white font-black text-sm">{day.day}</span>
+          <span className="text-white font-black text-xs sm:text-sm">{day.day}</span>
         </div>
-        <div className="flex flex-1 items-center justify-between">
-           <div className="flex items-center gap-3">
-              <h3 className="text-lg font-bold uppercase tracking-tight">{day.label}</h3>
-              <span className="text-xs text-muted-foreground font-medium flex items-center gap-1.5">
-                <div className="size-1.5 rounded-full" style={{ backgroundColor: THEME_COLORS[day.theme] || '#1d9e75' }} />
+        <div className="flex flex-1 min-w-0 items-start sm:items-center justify-between gap-2">
+           <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3 min-w-0 flex-1">
+              <h3 className="text-sm sm:text-lg font-bold uppercase tracking-tight leading-snug break-words">{day.label}</h3>
+              <span className="text-[11px] sm:text-xs text-muted-foreground font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0">
+                <div className="size-1.5 rounded-full shrink-0" style={{ backgroundColor: THEME_COLORS[day.theme] || '#1d9e75' }} />
                 {day.date ? new Date(day.date).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) : 'Date TBD'}
               </span>
            </div>
-           <div className="flex items-center gap-2">
+           <div className="flex items-center gap-1 sm:gap-2 shrink-0">
              <button 
                onClick={(e) => {
                  e.stopPropagation();
                  if (window.confirm(`Are you sure you want to remove ${day.label}?`)) onRemoveDay();
                }}
-               className="size-8 flex items-center justify-center hover:bg-destructive/10 text-muted-foreground hover:text-destructive rounded-lg transition-all opacity-0 group-hover/day:opacity-100"
+               className="size-8 flex items-center justify-center hover:bg-destructive/10 text-muted-foreground hover:text-destructive rounded-lg transition-all opacity-100 sm:opacity-0 sm:group-hover/day:opacity-100"
                title="Remove Day"
              >
-               <Trash2 size={16} />
+               <Trash2 size={15} />
              </button>
              <button 
                onClick={() => setIsCollapsed(!isCollapsed)}
@@ -314,7 +314,7 @@ const DaySection = ({ day, dayIndex, tripId, onActivityDeleted, onRemoveDay }: {
 
       {/* ACTIVITIES */}
       {!isCollapsed && (
-        <div className="flex flex-col gap-3 ml-12">
+        <div className="flex flex-col gap-3 ml-5 pl-3 sm:pl-0 sm:ml-12 min-w-0">
           {[...(day.activities || [])].sort((a: any, b: any) => (a.order || 0) - (b.order || 0)).map((activity: any, aIdx: number) => (
             <ActivityItem 
               key={activity._id || activity.id || aIdx} 
@@ -327,7 +327,7 @@ const DaySection = ({ day, dayIndex, tripId, onActivityDeleted, onRemoveDay }: {
           
           <button 
             onClick={handleAddActivity}
-            className="flex items-center gap-2 w-full py-4 px-4 border border-dashed border-border hover:border-primary/50 hover:bg-primary/5 rounded-2xl text-xs font-bold text-muted-foreground transition-all group"
+            className="flex items-center justify-center sm:justify-start gap-2 w-full py-3.5 sm:py-4 px-4 border border-dashed border-border hover:border-primary/50 hover:bg-primary/5 rounded-2xl text-xs font-bold text-muted-foreground transition-all group"
           >
             <Plus size={16} className="group-hover:scale-110 transition-transform" />
             Add activity to Day {day.day}
@@ -394,45 +394,69 @@ const ActivityItem = ({ activity, dayIndex, tripId, onDelete }: { activity: any,
 
   return (
     <div 
-      className={`group flex items-center gap-4 p-4 ${isVisited ? 'bg-[#1d9e75]/10 border-[#1d9e75]/40' : 'bg-secondary/20 border-border'} border rounded-2xl hover:bg-secondary/40 transition-all relative ${activity.isAiGenerated ? 'border-l-4 border-l-purple-500' : ''}`}
+      className={`group flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-4 p-3 sm:p-4 min-w-0 ${isVisited ? 'bg-[#1d9e75]/10 border-[#1d9e75]/40' : 'bg-secondary/20 border-border'} border rounded-2xl hover:bg-secondary/40 transition-all relative ${activity.isAiGenerated ? 'border-l-4 border-l-purple-500' : ''}`}
     >
-      <button
-        onClick={handleToggleVisited}
-        className={`size-7 rounded-lg border grid place-items-center transition-all ${isVisited ? 'bg-[#1d9e75] text-white border-[#1d9e75]' : 'border-border text-muted-foreground hover:border-[#1d9e75]'}`}
-        title={isVisited ? "Visited" : "Mark Visited"}
-      >
-        <CheckCircle2 size={16} />
-      </button>
+      {/* Top row on mobile / Left controls on desktop */}
+      <div className="flex items-center justify-between gap-2 sm:justify-start sm:gap-4 w-full sm:w-auto shrink-0">
+        <div className="flex items-center gap-2 sm:gap-4 min-w-0">
+          <button
+            onClick={handleToggleVisited}
+            className={`size-7 rounded-lg border grid place-items-center shrink-0 transition-all ${isVisited ? 'bg-[#1d9e75] text-white border-[#1d9e75]' : 'border-border text-muted-foreground hover:border-[#1d9e75]'}`}
+            title={isVisited ? "Visited" : "Mark Visited"}
+          >
+            <CheckCircle2 size={16} />
+          </button>
 
-      <div className="cursor-grab opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground">
-        <GripVertical size={16} />
-      </div>
-
-      <div className="flex items-center gap-3 min-w-[90px]">
-        {isEditing ? (
-          <input 
-            value={time} 
-            onChange={e => setTime(e.target.value)}
-            onBlur={handleUpdate}
-            className="bg-background border border-border rounded px-1 text-[10px] w-20 font-bold outline-none"
-            autoFocus
-          />
-        ) : (
-          <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-primary bg-primary/10 px-2 py-1 rounded-md" onClick={() => setIsEditing(true)}>
-            <Clock size={12} />
-            {activity.time || activity.bestTime || "Morning"}
+          <div className="hidden sm:block cursor-grab opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground">
+            <GripVertical size={16} />
           </div>
-        )}
+
+          <div className="flex items-center gap-2 sm:min-w-[90px] shrink-0">
+            {isEditing ? (
+              <input 
+                value={time} 
+                onChange={e => setTime(e.target.value)}
+                onBlur={handleUpdate}
+                className="bg-background border border-border rounded px-1.5 py-0.5 text-[10px] w-20 font-bold outline-none"
+                autoFocus
+              />
+            ) : (
+              <div className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider sm:tracking-widest text-primary bg-primary/10 px-2 py-1 rounded-md whitespace-nowrap" onClick={() => setIsEditing(true)}>
+                <Clock size={12} className="shrink-0" />
+                {activity.time || activity.bestTime || "Morning"}
+              </div>
+            )}
+          </div>
+
+          <div 
+            className="size-7 sm:size-8 rounded-lg text-white flex items-center justify-center shrink-0 shadow-sm"
+            style={{ backgroundColor: THEME_COLORS[activity.type] || '#30363d' }}
+          >
+            {TYPE_ICONS[activity.type] || <Sparkles size={14} />}
+          </div>
+        </div>
+
+        {/* Mobile actions */}
+        <div className="flex sm:hidden items-center gap-1.5 shrink-0">
+          {activity.addedBy && (
+            <div 
+              className="size-6 rounded-lg bg-warm-gradient text-white flex items-center justify-center text-[10px] font-black shadow-sm"
+              title={`Added by ${activity.addedBy.name}`}
+            >
+              {(activity.addedBy.name || "?")[0].toUpperCase()}
+            </div>
+          )}
+          <button 
+            onClick={handleDelete}
+            className="p-1.5 text-muted-foreground hover:text-red-500 transition-all"
+            title="Delete activity"
+          >
+            <Trash2 size={15} />
+          </button>
+        </div>
       </div>
 
-      <div 
-        className="size-8 rounded-lg text-white flex items-center justify-center shrink-0 shadow-sm"
-        style={{ backgroundColor: THEME_COLORS[activity.type] || '#30363d' }}
-      >
-        {TYPE_ICONS[activity.type] || <Sparkles size={14} />}
-      </div>
-
-      <div className="flex-1">
+      <div className="flex-1 min-w-0 w-full">
         {isEditing ? (
           <input 
             value={title} 
@@ -441,21 +465,21 @@ const ActivityItem = ({ activity, dayIndex, tripId, onDelete }: { activity: any,
             className="bg-background border border-border rounded px-2 py-1 text-sm w-full font-bold outline-none"
           />
         ) : (
-          <div className="flex flex-col" onClick={() => setIsEditing(true)}>
-             <div className="flex items-center gap-2">
-                <h4 className="font-bold text-sm tracking-tight">{activity.title}</h4>
+          <div className="flex flex-col min-w-0" onClick={() => setIsEditing(true)}>
+             <div className="flex items-center gap-2 flex-wrap">
+                <h4 className="font-bold text-sm tracking-tight leading-snug break-words">{activity.title}</h4>
                 {activity.isAiGenerated && (
-                  <span className="text-[9px] px-1.5 py-0.5 bg-purple-500/20 text-purple-400 border border-purple-500/30 rounded font-black tracking-tighter uppercase">AI</span>
+                  <span className="text-[9px] px-1.5 py-0.5 bg-purple-500/20 text-purple-400 border border-purple-500/30 rounded font-black tracking-tighter uppercase shrink-0">AI</span>
                 )}
              </div>
              {activity.location && (
-               <div className="flex items-center gap-1 text-[10px] text-muted-foreground font-medium">
-                 <MapPin size={10} />
-                 {activity.location}
+               <div className="flex items-center gap-1 text-[11px] sm:text-[10px] text-muted-foreground font-medium mt-0.5 min-w-0">
+                 <MapPin size={10} className="shrink-0" />
+                 <span className="truncate">{activity.location}</span>
                </div>
              )}
              {(activity.desc || activity.description || activity.notes || activity.reason) && (
-               <p className="text-[11px] text-muted-foreground mt-0.5 max-w-xl line-clamp-1">
+               <p className="text-[11px] text-muted-foreground mt-1 max-w-xl line-clamp-2 sm:line-clamp-1 break-words">
                  {activity.desc || activity.description || activity.notes || activity.reason}
                </p>
              )}
@@ -479,7 +503,7 @@ const ActivityItem = ({ activity, dayIndex, tripId, onDelete }: { activity: any,
                 if (!isStay && !isTransit) return null;
                
                return (
-                 <div className="flex items-center gap-2 mt-3 pt-2 border-t border-border/25">
+                 <div className="flex flex-wrap items-center gap-2 mt-3 pt-2 border-t border-border/25">
                    {isStay && (
                      <a
                        href={`https://www.booking.com/searchresults.html?ss=${encodeURIComponent(item.placeName + ' ' + (item.cityName || ''))}`}
@@ -509,7 +533,8 @@ const ActivityItem = ({ activity, dayIndex, tripId, onDelete }: { activity: any,
         )}
       </div>
 
-      <div className="flex items-center gap-4">
+      {/* Desktop actions */}
+      <div className="hidden sm:flex items-center gap-4 shrink-0">
         {activity.addedBy && (
           <div 
             className="size-6 rounded-lg bg-warm-gradient text-white flex items-center justify-center text-[10px] font-black shadow-sm"
@@ -521,6 +546,7 @@ const ActivityItem = ({ activity, dayIndex, tripId, onDelete }: { activity: any,
         <button 
           onClick={handleDelete}
           className="opacity-0 group-hover:opacity-100 p-2 text-muted-foreground hover:text-red-500 transition-all"
+          title="Delete activity"
         >
           <Trash2 size={16} />
         </button>

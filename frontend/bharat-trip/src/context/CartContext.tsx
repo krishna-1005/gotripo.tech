@@ -1,5 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import api from '@/lib/api';
+import { auth } from '@/firebase';
+import { onAuthStateChanged } from 'firebase/auth';
 import { toast } from 'sonner';
 
 interface CartItem {
@@ -26,6 +28,11 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [loading, setLoading] = useState(true);
 
   const fetchCart = async () => {
+    if (!auth.currentUser) {
+      setCart(null);
+      setLoading(false);
+      return;
+    }
     try {
       const res = await api.get('/cart');
       setCart(res.data);
@@ -40,7 +47,15 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   useEffect(() => {
-    fetchCart();
+    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+      if (firebaseUser) {
+        fetchCart();
+      } else {
+        setCart(null);
+        setLoading(false);
+      }
+    });
+    return () => unsubscribe();
   }, []);
 
   const addToCart = async (item: any) => {
