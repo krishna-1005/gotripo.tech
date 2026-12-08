@@ -302,15 +302,18 @@ function Collab() {
               </div>
             ) : (
               rooms.map((room) => (
-                <div key={room._id} className="group relative">
+                <div
+                  key={room._id}
+                  className={cn(
+                    "group relative flex items-center gap-2 rounded-2xl transition-all pr-2",
+                    tripId === room._id
+                      ? "bg-warm-gradient text-white shadow-cta"
+                      : "hover:bg-secondary border border-transparent"
+                  )}
+                >
                   <button
                     onClick={() => navigate(`/collaborate?tripId=${room._id}`)}
-                    className={cn(
-                      "w-full flex items-center gap-3 p-3 rounded-2xl transition-all",
-                      tripId === room._id 
-                        ? "bg-warm-gradient text-white shadow-cta" 
-                        : "hover:bg-secondary border border-transparent"
-                    )}
+                    className="flex-1 min-w-0 flex items-center gap-3 p-3 text-left"
                   >
                     <div className={cn(
                       "size-10 rounded-xl grid place-items-center font-bold text-xs shrink-0 shadow-sm",
@@ -318,7 +321,7 @@ function Collab() {
                     )}>
                       {room.title?.[0] || "?"}
                     </div>
-                    <div className="flex-1 text-left overflow-hidden">
+                    <div className="flex-1 min-w-0 overflow-hidden">
                       <div className="font-bold text-sm truncate">{room.title}</div>
                       <div className={cn(
                         "text-[10px] uppercase tracking-wider font-semibold truncate opacity-70",
@@ -327,19 +330,27 @@ function Collab() {
                         {room.destination}
                       </div>
                     </div>
-                    <ChevronRight className={cn(
-                      "size-4 opacity-0 group-hover:opacity-100 transition-all",
-                      tripId === room._id && "opacity-100"
-                    )} />
                   </button>
-                  
+
                   <button 
+                    type="button"
                     onClick={(e) => deleteRoom(e, room._id)}
-                    className="absolute right-8 top-1/2 -translate-y-1/2 p-2 rounded-lg bg-destructive/10 text-destructive opacity-0 group-hover:opacity-100 lg:opacity-0 lg:group-hover:opacity-100 hover:bg-destructive hover:text-white transition-all z-10"
+                    className={cn(
+                      "p-2 rounded-xl transition-all shrink-0 opacity-100 lg:opacity-0 lg:group-hover:opacity-100",
+                      tripId === room._id
+                        ? "bg-white/15 text-white hover:bg-red-500"
+                        : "bg-destructive/10 text-destructive hover:bg-destructive hover:text-white"
+                    )}
                     title="Delete Room"
+                    aria-label={`Delete ${room.title}`}
                   >
-                    <Trash2 className="size-3" />
+                    <Trash2 className="size-3.5" />
                   </button>
+
+                  <ChevronRight className={cn(
+                    "size-4 shrink-0 hidden lg:block opacity-0 group-hover:opacity-100 transition-all",
+                    tripId === room._id && "opacity-100"
+                  )} />
                 </div>
               ))
             )}
@@ -462,6 +473,16 @@ function Collab() {
                     className="h-9 lg:h-10 px-3 lg:px-4 rounded-xl bg-primary-soft text-primary font-bold text-[10px] lg:text-xs flex items-center gap-2 hover:bg-accent hover:text-white transition-all shrink-0"
                   >
                     <Plus className="size-3 lg:size-4" /> <span className="hidden sm:inline">Invite</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => deleteRoom(e, tripId)}
+                    className="h-9 lg:h-10 px-2.5 lg:px-3 rounded-xl bg-destructive/10 text-destructive hover:bg-destructive hover:text-white transition-all shrink-0 flex items-center gap-1.5 text-[10px] lg:text-xs font-bold"
+                    title="Delete Room"
+                    aria-label="Delete Room"
+                  >
+                    <Trash2 className="size-3.5 lg:size-4" />
+                    <span className="hidden sm:inline">Delete</span>
                   </button>
                 </div>
               </div>
