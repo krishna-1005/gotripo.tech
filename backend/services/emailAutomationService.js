@@ -135,7 +135,10 @@ async function handleUserLoginAutomation(user, meta = {}) {
  * Notify subscribed logged-in users when a new public trip/plan is added.
  */
 async function notifyUsersOfNewPlan(plan) {
-  if (!plan) return { sentCount: 0 };
+  if (!plan) return { sentCount: 0, failedCount: 0, checkedUsers: 0 };
+  if (!isEmailConfigured()) {
+    return { sentCount: 0, failedCount: 0, checkedUsers: 0, skippedReason: "email_credentials_missing" };
+  }
 
   const now = new Date();
   const cutoff = new Date(now.getTime() - NEW_PLAN_EMAIL_COOLDOWN_MS);
@@ -166,31 +169,47 @@ async function notifyUsersOfNewPlan(plan) {
 
   const users = await User.find(query).limit(200);
   if (!users.length) {
-    return { sentCount: 0, checkedUsers: 0, skippedReason: "All subscribed users were already notified of a new plan within the last 24 hours." };
+    return { sentCount: 0, failedCount: 0, checkedUsers: 0, skippedReason: "All subscribed users were already notified of a new plan within the last 24 hours." };
   }
 
   let sentCount = 0;
+  let failedCount = 0;
   const batchSize = 10;
 
   for (let i = 0; i < users.length; i += batchSize) {
     const batch = users.slice(i, i + batchSize);
+    let batchSuccess = 0;
     await Promise.all(
       batch.map(async (u) => {
         const token = await ensureUnsubscribeToken(u);
         const ok = await sendNewPlanAddedEmail(u.email, u.name, plan, token);
         if (ok) {
           sentCount += 1;
+          batchSuccess += 1;
           await User.updateOne(
             { _id: u._id },
             { $set: { "emailAutomation.lastNewPlanEmailAt": now } }
           );
+        } else {
+          failedCount += 1;
         }
       })
     );
+
+    const currentErr = getLastEmailError() || "";
+    if (batchSuccess === 0 && /timeout|EAUTH|ETIMEDOUT|ECONNREFUSED|ENOTFOUND|API error/i.test(currentErr)) {
+      console.warn(`⚠️ Stopping new-plan mailout early due to mail transport error: ${currentErr}`);
+      break;
+    }
   }
 
   console.log(`📧 New Plan Added automation sent to ${sentCount} users for "${plan.title || plan.destination}"`);
-  return { sentCount };
+  return {
+    sentCount,
+    failedCount,
+    checkedUsers: users.length,
+    lastError: sentCount === 0 && failedCount > 0 ? getLastEmailError() : null,
+  };
 }
 
 /**

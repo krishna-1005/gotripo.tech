@@ -119,6 +119,7 @@ router.post("/email-automation/run", protect, verifyAdminEmail, async (req, res)
     }
 
     if (type === "feedback") {
+      const { getLastEmailError } = require("../services/emailService");
       const users = await User.find({
         email: { $exists: true, $ne: "" },
         userType: { $ne: "guest" },
@@ -129,19 +130,46 @@ router.post("/email-automation/run", protect, verifyAdminEmail, async (req, res)
       }).limit(200);
 
       let sentCount = 0;
-      for (const u of users) {
-        const ok = await sendFeedbackRequestEmail(u.email, u.name, {
-          unsubscribeToken: u.emailAutomation?.unsubscribeToken,
-        });
-        if (ok) {
-          sentCount += 1;
-          await User.updateOne(
-            { _id: u._id },
-            { $set: { "emailAutomation.lastFeedbackEmailAt": new Date() } }
-          );
+      let failedCount = 0;
+      const batchSize = 10;
+
+      for (let i = 0; i < users.length; i += batchSize) {
+        const batch = users.slice(i, i + batchSize);
+        let batchSuccess = 0;
+        await Promise.all(
+          batch.map(async (u) => {
+            const ok = await sendFeedbackRequestEmail(u.email, u.name, {
+              unsubscribeToken: u.emailAutomation?.unsubscribeToken,
+            });
+            if (ok) {
+              sentCount += 1;
+              batchSuccess += 1;
+              await User.updateOne(
+                { _id: u._id },
+                { $set: { "emailAutomation.lastFeedbackEmailAt": new Date() } }
+              );
+            } else {
+              failedCount += 1;
+            }
+          })
+        );
+
+        const currentErr = getLastEmailError() || "";
+        if (batchSuccess === 0 && /timeout|EAUTH|ETIMEDOUT|ECONNREFUSED|ENOTFOUND|API error/i.test(currentErr)) {
+          console.warn(`⚠️ Stopping feedback mailout early due to mail transport error: ${currentErr}`);
+          break;
         }
       }
-      return res.json({ success: true, type, result: { sentCount } });
+      return res.json({
+        success: true,
+        type,
+        result: {
+          sentCount,
+          failedCount,
+          checkedUsers: users.length,
+          lastError: sentCount === 0 && failedCount > 0 ? getLastEmailError() : null,
+        },
+      });
     }
 
     res.status(400).json({ error: "Unknown automation trigger type" });

@@ -78,11 +78,15 @@ function AdminNotifications() {
       const sent = result.sentCount ?? 0;
       if (type === "seasonal-plan") {
         const createdTitle = result.trip?.title;
-        toast.success(
-          createdTitle
-            ? `Published seasonal plan "${createdTitle}" & emailed ${sent} subscriber(s)!`
-            : `Seasonal check complete (${result.reason || "up to date"}).`
-        );
+        if (createdTitle && result.emailError) {
+          toast.warning(`Published "${createdTitle}", but emails failed: ${result.emailError}`);
+        } else {
+          toast.success(
+            createdTitle
+              ? `Published seasonal plan "${createdTitle}" & emailed ${sent} subscriber(s)!`
+              : `Seasonal check complete (${result.reason || "up to date"}).`
+          );
+        }
       } else if (result.skipped || result.skippedReason) {
         toast.warning(`Skipped (${type}): ${result.reason || result.skippedReason}`);
       } else if (sent === 0 && (result.lastError || result.failedCount > 0)) {

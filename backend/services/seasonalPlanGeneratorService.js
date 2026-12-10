@@ -310,11 +310,11 @@ async function generateAndPublishSeasonalPlan({ seasonOverride = null, sendEmail
       userId: null,
     }).catch((err) => console.error("Seasonal notification error:", err.message));
 
-    let emailResult = { sentCount: 0 };
+    let emailResult = { sentCount: 0, lastError: null };
     if (sendEmail) {
       emailResult = await notifyUsersOfNewPlan(savedTrip).catch((err) => {
         console.error("Seasonal plan email error:", err.message);
-        return { sentCount: 0 };
+        return { sentCount: 0, lastError: err.message };
       });
     }
 
@@ -324,6 +324,7 @@ async function generateAndPublishSeasonalPlan({ seasonOverride = null, sendEmail
       season,
       trip: savedTrip,
       emailSentCount: emailResult.sentCount || 0,
+      emailError: emailResult.lastError || null,
     };
   } catch (err) {
     console.error("❌ Seasonal plan auto-generation error:", err.message);

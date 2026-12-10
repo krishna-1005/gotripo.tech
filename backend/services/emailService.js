@@ -26,7 +26,11 @@ function parseFromHeader(fromStr) {
   const fallbackEmail = process.env.EMAIL_FROM || process.env.EMAIL_USER || "noreply@gotripo.tech";
   const match = String(fromStr || "").match(/^"?([^"<]+)"?\s*<([^>]+)>$/);
   if (match) {
-    return { name: match[1].trim(), email: process.env.EMAIL_FROM || match[2].trim() };
+    const parsedEmail = match[2].trim();
+    const validParsedEmail = parsedEmail && parsedEmail !== "undefined" && parsedEmail !== "null" && parsedEmail.includes("@")
+      ? parsedEmail
+      : fallbackEmail;
+    return { name: match[1].trim(), email: process.env.EMAIL_FROM || validParsedEmail };
   }
   return { name: "GoTripo", email: fallbackEmail };
 }
